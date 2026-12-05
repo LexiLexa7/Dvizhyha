@@ -15,6 +15,7 @@ import mindustry.ui.*;
 import mindustry.world.*;
 import mindustry.world.blocks.defense.turrets.*;
 import mindustry.world.blocks.distribution.*;
+import mindustry.world.blocks.logic.*;
 import mindustry.world.blocks.power.*;
 
 public class DvizhyhaMod extends Mod{
@@ -23,21 +24,18 @@ public class DvizhyhaMod extends Mod{
     /** Whether random block-state changes are enabled (requires Dvizhyha to be enabled too). */
     public static boolean blocksEnabled = false;
 
-    /** Local play (singleplayer / hosting): at most 5 actions per 0.03 s. */
-    private static final int localActionsPerWindow = 5;
-    private static final long localWindowMs = 30;
+    /** Local play (singleplayer / hosting): big burst of actions every 100 ms. */
+    private static final int localActionsPerBurst = 50;
+    private static final long localBurstMs = 100;
     /**
-     * Remote server safe mode. Vanilla dedicated servers enable anti-spam by default:
-     * 25 block interactions per 6 s, with a kick after 60 attempts in the same window.
+     * Remote server mode: a burst big enough to feel instant, while staying under the default
+     * 300 packets / 3 s spam limit together with regular client snapshots.
      */
-    private static final int remoteActionsPerWindow = 25;
-    private static final long remoteWindowMs = 6000;
+    private static final int remoteActionsPerBurst = 25;
+    private static final long remoteBurstMs = 350;
 
-    /** Last logic tick in which actions were sent. */
-    private double lastActionTick = -1;
-    /** Timestamps of actions sent inside the current rate window. */
-    private final long[] recentActions = new long[Math.max(localActionsPerWindow, remoteActionsPerWindow)];
-    private int recentActionCount = 0;
+    /** Timestamp of the last action burst. */
+    private long lastBurstTime = -1;
 
     public DvizhyhaMod(){
         Log.info("Loaded DvizhyhaMod constructor.");
@@ -62,41 +60,29 @@ public class DvizhyhaMod extends Mod{
 
             table.button(b -> b.label(() -> blocksEnabled ? "Блоки: ON" : "Блоки: OFF").pad(4f),
                 Styles.flatBordert, () -> blocksEnabled = !blocksEnabled
+            ).size(170f, 40f).padTop(4f).row();
+
+            table.button(b -> b.label(() -> "Очистить процессоры").pad(4f),
+                Styles.flatBordert, this::clearProcessors
             ).size(170f, 40f).padTop(4f);
         });
     }
 
-    /** Randomizes block states of the local player's team, synchronized to the logic tick. */
+    /** Randomizes block states of the local player's team in fast bursts. */
     private void updateBlocks(){
         if(Vars.player == null || !enabled || !blocksEnabled || !Vars.state.isGame() || Vars.state.isPaused()){
-            lastActionTick = -1;
-            recentActionCount = 0;
+            lastBurstTime = -1;
             return;
         }
 
-        //at most one batch of actions per game tick
-        double tick = Vars.state.tick;
-        if(lastActionTick >= 0 && tick - lastActionTick < 1) return;
-        if(lastActionTick > tick) lastActionTick = -1;
-        lastActionTick = tick;
-
-        //pick rate limits: fast locally, vanilla-safe when connected to a dedicated server
+        //burst mode: do a lot of actions at once, then wait a short cooldown
         boolean remote = Vars.net.client();
-        int maxActions = remote ? remoteActionsPerWindow : localActionsPerWindow;
-        long windowMs = remote ? remoteWindowMs : localWindowMs;
+        int budget = remote ? remoteActionsPerBurst : localActionsPerBurst;
+        long burstMs = remote ? remoteBurstMs : localBurstMs;
 
-        //sliding rate window: never exceed the limit inside the window
         long now = Time.millis();
-        int kept = 0;
-        for(int i = 0; i < recentActionCount; i++){
-            if(now - recentActions[i] < windowMs){
-                recentActions[kept++] = recentActions[i];
-            }
-        }
-        recentActionCount = kept;
-
-        int budget = maxActions - recentActionCount;
-        if(budget <= 0) return;
+        if(lastBurstTime >= 0 && now - lastBurstTime < burstMs) return;
+        lastBurstTime = now;
 
         Player player = Vars.player;
         Team team = player.team();
@@ -112,7 +98,6 @@ public class DvizhyhaMod extends Mod{
             if(build.block instanceof PowerNode && build.power != null && build.power.links.size > 0){
                 //exactly what double-clicking a node does - drops all of its links
                 Call.tileConfig(player, build, new Point2[0]);
-                recentActions[recentActionCount++] = now;
                 actions++;
             }
         }
@@ -129,9 +114,27 @@ public class DvizhyhaMod extends Mod{
             if(build == null || !build.isValid() || build.dead() || build.team != team || build.block == null) continue;
 
             if(randomize(build, player)){
-                recentActions[recentActionCount++] = now;
                 actions++;
             }
+        }
+    }
+
+    /** Wipes the code and links of every processor on the map (only editable ones in multiplayer). */
+    private void clearProcessors(){
+        if(Vars.player == null || !Vars.state.isGame()) return;
+
+        Player player = Vars.player;
+        //on a remote server only own/neutral blocks can be configured - enemies are rejected
+        boolean restricted = Vars.net.client();
+
+        for(Building build : Groups.build){
+            if(!(build instanceof LogicBlock.LogicBuild logic) || !build.isValid() || build.dead()) continue;
+            if(restricted && !build.interactable(player.team())) continue;
+            if(!((LogicBlock)build.block).accessible()) continue;
+            if(logic.code.isEmpty() && logic.links.isEmpty()) continue;
+
+            //empty compressed code = no instructions and no links
+            Call.tileConfig(player, build, LogicBlock.compress("", new Seq<>()));
         }
     }
 
