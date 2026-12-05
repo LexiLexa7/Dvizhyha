@@ -6,6 +6,7 @@ import arc.math.geom.*;
 import arc.struct.*;
 import arc.util.*;
 import mindustry.*;
+import mindustry.content.*;
 import mindustry.game.*;
 import mindustry.game.EventType.*;
 import mindustry.gen.*;
@@ -23,6 +24,13 @@ public class DvizhyhaMod extends Mod{
     public static boolean enabled = false;
     /** Whether random block-state changes are enabled (requires Dvizhyha to be enabled too). */
     public static boolean blocksEnabled = false;
+    /** Whether own AI units ram nearby walls and die (requires Dvizhyha to be enabled too). */
+    public static boolean unitsEnabled = false;
+
+    /** How far a unit looks for a wall to ram, in tiles. */
+    private static final int wallSearchRadius = 12;
+    /** Ramming speed in tiles per second. */
+    private static final float ramSpeed = 60f;
 
     /** Local play (singleplayer / hosting): big burst of actions every 100 ms. */
     private static final int localActionsPerBurst = 50;
@@ -41,7 +49,7 @@ public class DvizhyhaMod extends Mod{
         Log.info("Loaded DvizhyhaMod constructor.");
 
         Events.on(ClientLoadEvent.class, e -> buildHud());
-        Events.run(Trigger.update, this::updateBlocks);
+        Events.run(Trigger.update, this::update);
     }
 
     private void buildHud(){
@@ -62,19 +70,95 @@ public class DvizhyhaMod extends Mod{
                 Styles.flatBordert, () -> blocksEnabled = !blocksEnabled
             ).size(170f, 40f).padTop(4f).row();
 
+            table.button(b -> b.label(() -> unitsEnabled ? "Суицид: ON" : "Суицид: OFF").pad(4f),
+                Styles.flatBordert, () -> unitsEnabled = !unitsEnabled
+            ).size(170f, 40f).padTop(4f).row();
+
             table.button(b -> b.label(() -> "Очистить процессоры").pad(4f),
                 Styles.flatBordert, this::clearProcessors
             ).size(170f, 40f).padTop(4f);
         });
     }
 
-    /** Randomizes block states of the local player's team in fast bursts. */
-    private void updateBlocks(){
-        if(Vars.player == null || !enabled || !blocksEnabled || !Vars.state.isGame() || Vars.state.isPaused()){
+    /** Runs every tick; blocks and unit suicide are independent and can work at the same time. */
+    private void update(){
+        if(Vars.player == null || !enabled || !Vars.state.isGame() || Vars.state.isPaused()){
             lastBurstTime = -1;
             return;
         }
 
+        if(blocksEnabled){
+            updateBlocks();
+        }else{
+            lastBurstTime = -1;
+        }
+
+        if(unitsEnabled){
+            updateUnits();
+        }
+    }
+
+    /** Makes every own AI unit charge the nearest wall at high speed and die on impact. */
+    private void updateUnits(){
+        //unit movement and deaths are simulated by the server; a remote client cannot move them
+        if(Vars.net.client()) return;
+
+        Player player = Vars.player;
+        Team team = player.team();
+        float step = ramSpeed * Vars.tilesize * Time.delta / 60f;
+
+        for(int i = Groups.unit.size() - 1; i >= 0; i--){
+            Unit unit = Groups.unit.index(i);
+            if(unit == null || unit.dead || unit.team != team) continue;
+            //don't instakill the unit the player is currently controlling
+            if(!unit.isAI()) continue;
+
+            Tile wall = findWall(unit);
+            if(wall == null) continue;
+
+            float angle = Angles.angle(unit.x, unit.y, wall.worldx(), wall.worldy());
+            float dst = Mathf.dst(unit.x, unit.y, wall.worldx(), wall.worldy());
+            float move = Math.min(step, dst);
+
+            //move directly: normal unit movement stops at solid tiles instead of hitting them
+            unit.x += Angles.trnsx(angle, move);
+            unit.y += Angles.trnsy(angle, move);
+            unit.rotation = angle;
+
+            //once the center is inside a solid tile the unit has hit the wall
+            Tile impact = Vars.world.tileWorld(unit.x, unit.y);
+            if(impact != null && impact.solid()){
+                unit.kill();
+            }
+        }
+    }
+
+    /** @return the nearest solid block (wall, cliff, container...) within the search radius. */
+    private Tile findWall(Unit unit){
+        int cx = unit.tileX(), cy = unit.tileY();
+        Tile best = null;
+        float bestDst = Float.MAX_VALUE;
+
+        for(int dx = -wallSearchRadius; dx <= wallSearchRadius; dx++){
+            for(int dy = -wallSearchRadius; dy <= wallSearchRadius; dy++){
+                if(dx == 0 && dy == 0) continue;
+
+                Tile tile = Vars.world.tile(cx + dx, cy + dy);
+                if(tile == null || tile.block() == Blocks.air || !tile.solid()) continue;
+
+                float dst = dx * dx + dy * dy;
+                if(dst < bestDst){
+                    bestDst = dst;
+                    best = tile;
+                }
+            }
+        }
+
+        return best;
+    }
+
+    /** Randomizes block states of the local player's team in fast bursts. */
+    private void updateBlocks(){
         //burst mode: do a lot of actions at once, then wait a short cooldown
         boolean remote = Vars.net.client();
         int budget = remote ? remoteActionsPerBurst : localActionsPerBurst;
@@ -99,6 +183,9 @@ public class DvizhyhaMod extends Mod{
                 //exactly what double-clicking a node does - drops all of its links
                 Call.tileConfig(player, build, new Point2[0]);
                 actions++;
+            }else if(!remote && build instanceof BeamNode.BeamNodeBuild node && hasBeamLinks(node)){
+                //Erekir beam nodes auto-link and have no config packet, so only the host can cut them
+                if(disconnectBeamNode(node)) actions++;
             }
         }
 
@@ -136,6 +223,56 @@ public class DvizhyhaMod extends Mod{
             //empty compressed code = no instructions and no links
             Call.tileConfig(player, build, LogicBlock.compress("", new Seq<>()));
         }
+    }
+
+    private boolean hasBeamLinks(BeamNode.BeamNodeBuild node){
+        for(Building link : node.links){
+            if(link != null) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Cuts all links of an Erekir beam node and splits the power graph, mirroring what
+     * BeamNodeBuild.updateDirections() does when a link disappears. There is no config value
+     * for beam nodes, so this can only be done by the host.
+     */
+    private boolean disconnectBeamNode(BeamNode.BeamNodeBuild node){
+        boolean changed = false;
+
+        for(int i = 0; i < node.links.length; i++){
+            Building prev = node.links[i];
+            node.links[i] = null;
+            node.dests[i] = null;
+
+            if(prev == null) continue;
+            changed = true;
+
+            //delete the reverse link too, otherwise the other node keeps drawing/using the beam
+            if(prev instanceof BeamNode.BeamNodeBuild other){
+                for(int j = 0; j < other.links.length; j++){
+                    if(other.links[j] == node){
+                        other.links[j] = null;
+                        other.dests[j] = null;
+                    }
+                }
+            }
+
+            if(prev.isAdded() && prev.power != null){
+                prev.power.links.removeValue(node.pos());
+                node.power.links.removeValue(prev.pos());
+
+                PowerGraph newgraph = new PowerGraph();
+                newgraph.reflow(node);
+
+                if(prev.power.graph != newgraph){
+                    PowerGraph otherGraph = new PowerGraph();
+                    otherGraph.reflow(prev);
+                }
+            }
+        }
+
+        return changed;
     }
 
     /** Re-links an item/liquid bridge to a different nearby bridge. @return whether an action was sent. */
