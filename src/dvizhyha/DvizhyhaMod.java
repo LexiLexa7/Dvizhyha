@@ -14,6 +14,7 @@ import mindustry.type.*;
 import mindustry.ui.*;
 import mindustry.world.*;
 import mindustry.world.blocks.defense.turrets.*;
+import mindustry.world.blocks.distribution.*;
 import mindustry.world.blocks.power.*;
 
 public class DvizhyhaMod extends Mod{
@@ -103,6 +104,22 @@ public class DvizhyhaMod extends Mod{
         if(buildings.isEmpty()) return;
 
         int actions = 0;
+
+        //priority 1: kill power first. Every node is disconnected before anything else is touched.
+        for(int i = 0; i < buildings.size && actions < budget; i++){
+            Building build = buildings.get(i);
+            if(build == null || !build.isValid() || build.dead() || build.team != team || build.block == null) continue;
+            if(build.block instanceof PowerNode && build.power != null && build.power.links.size > 0){
+                //exactly what double-clicking a node does - drops all of its links
+                Call.tileConfig(player, build, new Point2[0]);
+                recentActions[recentActionCount++] = now;
+                actions++;
+            }
+        }
+
+        if(actions >= budget) return;
+
+        //priority 2: randomize everything else
         int attempts = 0;
         //limit attempts so non-randomizable buildings cannot stall the loop
         while(actions < budget && attempts < budget * 8){
@@ -118,12 +135,57 @@ public class DvizhyhaMod extends Mod{
         }
     }
 
+    /** Re-links an item/liquid bridge to a different nearby bridge. @return whether an action was sent. */
+    private boolean randomizeBridge(ItemBridge bridgeBlock, Building build, Player player){
+        ItemBridge.ItemBridgeBuild bridge = (ItemBridge.ItemBridgeBuild)build;
+        Tile tile = build.tile;
+        Building chosen = null;
+        int seen = 0;
+
+        //scan straight lines in all 4 directions for other bridges in range
+        for(int d = 0; d < 4; d++){
+            int dx = Geometry.d4x(d), dy = Geometry.d4y(d);
+            for(int i = 1; i <= bridgeBlock.range; i++){
+                Tile other = tile.nearby(dx * i, dy * i);
+                if(other == null || other.build == null) continue;
+
+                Building otherBuild = other.build;
+                if(otherBuild == build || otherBuild.team != build.team) continue;
+                //checkDouble = false: allow a one-way link even if the other side is already linked
+                if(!bridgeBlock.linkValid(tile, other, false)) continue;
+                //never keep the connection that was already there
+                if(other.pos() == bridge.link) continue;
+
+                seen++;
+                //reservoir sampling - pick uniformly without allocating
+                if(Mathf.chance(1f / seen)) chosen = otherBuild;
+            }
+        }
+
+        if(chosen != null){
+            //Point2 config is relative, same as clicking the bridge in-game
+            Call.tileConfig(player, build, new Point2(chosen.tileX() - tile.x, chosen.tileY() - tile.y));
+            return true;
+        }
+
+        //no other bridge in range: drop the old link instead of keeping it
+        if(bridge.link != -1){
+            Call.tileConfig(player, build, -1);
+            return true;
+        }
+
+        return false;
+    }
+
     /** Applies one random state change to a building. @return whether an action was sent. */
     private boolean randomize(Building build, Player player){
         Block block = build.block;
 
         //turrets only change their aim direction, which has no real effect - skip them
         if(block instanceof BaseTurret) return false;
+
+        //bridges have no rotation, their connection is a config value - move them separately
+        if(block instanceof ItemBridge bridgeBlock) return randomizeBridge(bridgeBlock, build, player);
 
         //power nodes: same as double-clicking them in-game - clear all connections
         if(block instanceof PowerNode){
