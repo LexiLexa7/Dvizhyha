@@ -21,3 +21,6 @@ minGameVersion: 160.3
 
 #this is a java mod
 java: true
+
+#client-side only: no content, not required on servers
+hidden: true

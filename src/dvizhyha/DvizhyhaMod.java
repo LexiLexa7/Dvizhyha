@@ -32,9 +32,4 @@ public class DvizhyhaMod extends Mod{
             ).size(170f, 40f);
         });
     }
-
-    @Override
-    public void loadContent(){
-        Log.info("Loading Dvizhyha content.");
-    }
 }
