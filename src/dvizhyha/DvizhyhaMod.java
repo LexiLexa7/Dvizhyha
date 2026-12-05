@@ -2,6 +2,7 @@ package dvizhyha;
 
 import arc.*;
 import arc.math.*;
+import arc.math.geom.*;
 import arc.struct.*;
 import arc.util.*;
 import mindustry.*;
@@ -12,6 +13,8 @@ import mindustry.mod.*;
 import mindustry.type.*;
 import mindustry.ui.*;
 import mindustry.world.*;
+import mindustry.world.blocks.defense.turrets.*;
+import mindustry.world.blocks.power.*;
 
 public class DvizhyhaMod extends Mod{
     /** Whether Dvizhyha is currently enabled. */
@@ -118,6 +121,17 @@ public class DvizhyhaMod extends Mod{
     /** Applies one random state change to a building. @return whether an action was sent. */
     private boolean randomize(Building build, Player player){
         Block block = build.block;
+
+        //turrets only change their aim direction, which has no real effect - skip them
+        if(block instanceof BaseTurret) return false;
+
+        //power nodes: same as double-clicking them in-game - clear all connections
+        if(block instanceof PowerNode){
+            if(build.power.links.size == 0) return false;
+            Call.tileConfig(player, build, new Point2[0]);
+            return true;
+        }
+
         boolean canRotate = block.rotate;
         boolean canConfigItem = block.configurations.containsKey(Item.class);
 
