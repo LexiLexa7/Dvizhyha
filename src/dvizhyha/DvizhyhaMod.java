@@ -2,26 +2,34 @@ package dvizhyha;
 
 import arc.*;
 import arc.util.*;
+import mindustry.*;
 import mindustry.game.EventType.*;
 import mindustry.mod.*;
-import mindustry.ui.dialogs.*;
+import mindustry.ui.*;
 
 public class DvizhyhaMod extends Mod{
+    /** Whether Dvizhyha is currently enabled. */
+    public static boolean enabled = false;
 
     public DvizhyhaMod(){
         Log.info("Loaded DvizhyhaMod constructor.");
 
-        //listen for game load event
-        Events.on(ClientLoadEvent.class, e -> {
-            //show dialog upon startup
-            Time.runTask(10f, () -> {
-                BaseDialog dialog = new BaseDialog("dvizhyha");
-                dialog.cont.add("Dvizhyha is here").row();
-                //mod sprites are prefixed with the mod name (this mod is called 'dvizhyha' in its config)
-                dialog.cont.image(Core.atlas.find("dvizhyha-frog")).pad(20f).row();
-                dialog.cont.button("Nice", dialog::hide).size(100f, 50f);
-                dialog.show();
-            });
+        Events.on(ClientLoadEvent.class, e -> buildHud());
+    }
+
+    private void buildHud(){
+        if(Vars.ui == null || Vars.ui.hudGroup == null) return;
+
+        Vars.ui.hudGroup.fill(table -> {
+            table.top().right();
+            table.marginTop(170f);
+            table.marginRight(10f);
+            table.visible(() -> Vars.state.isGame());
+
+            //status is shown right in the button text
+            table.button(b -> b.label(() -> enabled ? "Движуха: ON" : "Движуха: OFF").pad(4f),
+                Styles.flatBordert, () -> enabled = !enabled
+            ).size(170f, 40f);
         });
     }
 
