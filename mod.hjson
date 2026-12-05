@@ -1,0 +1,23 @@
+#the mod name as displayed in-game
+displayName: "Dvizhyha"
+
+#the internal name of your mod
+name: "dvizhyha"
+
+#your name
+author: "LexiLexa7"
+
+#the fully qualified main class of the mod
+main: "dvizhyha.DvizhyhaMod"
+
+#the mod description as seen in the mod dialog
+description: "Dvizhyha - the movement."
+
+#the mod version
+version: 1.0.0
+
+#the minimum game build required to run this mod
+minGameVersion: 160.3
+
+#this is a java mod
+java: true
