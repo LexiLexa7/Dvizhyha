@@ -1,4 +1,4 @@
-package dvizhyha.modules;
+package dvizhyha.modules.impl;
 
 import arc.math.*;
 import arc.math.geom.*;
@@ -12,7 +12,7 @@ import mindustry.world.blocks.defense.turrets.*;
 import mindustry.world.blocks.distribution.*;
 import mindustry.world.blocks.power.*;
 import mindustry.type.*;
-import dvizhyha.Module;
+import dvizhyha.modules.api.Module;
 
 public class BlocksModule extends Module{
     private static final int localActionsPerBurst = 50;

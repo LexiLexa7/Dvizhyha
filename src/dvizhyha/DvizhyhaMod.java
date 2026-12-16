@@ -7,11 +7,14 @@ import mindustry.*;
 import mindustry.game.EventType.*;
 import mindustry.mod.*;
 import mindustry.ui.*;
-import dvizhyha.modules.*;
+import dvizhyha.modules.api.Module;
+import dvizhyha.modules.impl.*;
+import dvizhyha.services.api.Service;
+import dvizhyha.services.impl.ItemRankingService;
 import dvizhyha.utils.*;
 
 public class DvizhyhaMod extends Mod{
-    private final ItemRanking itemRanking = new ItemRanking();
+    private final ItemRankingService itemRanking = new ItemRankingService();
     private final Service[] services = {itemRanking};
     private final Module[] modules = {
         new BlocksModule(),

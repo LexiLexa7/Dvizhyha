@@ -1,4 +1,4 @@
-package dvizhyha.modules;
+package dvizhyha.modules.impl;
 
 import arc.math.*;
 import arc.util.*;
@@ -7,16 +7,16 @@ import mindustry.gen.*;
 import mindustry.type.*;
 import mindustry.world.*;
 import mindustry.world.blocks.storage.StorageBlock;
-import dvizhyha.Module;
-import dvizhyha.utils.ItemRanking;
+import dvizhyha.modules.api.Module;
+import dvizhyha.services.impl.ItemRankingService;
 
 public class DumpModule extends Module{
     private static final long dumpIntervalMs = 300;
 
     private long lastDumpTime = -1;
-    private final ItemRanking ranking;
+    private final ItemRankingService ranking;
 
-    public DumpModule(ItemRanking ranking){
+    public DumpModule(ItemRankingService ranking){
         super("Выгрузка");
         this.ranking = ranking;
     }

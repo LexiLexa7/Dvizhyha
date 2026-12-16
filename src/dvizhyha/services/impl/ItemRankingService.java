@@ -1,4 +1,4 @@
-package dvizhyha.utils;
+package dvizhyha.services.impl;
 
 import arc.struct.*;
 import arc.util.*;
@@ -9,10 +9,10 @@ import mindustry.world.*;
 import mindustry.world.blocks.production.*;
 import mindustry.world.blocks.storage.StorageBlock;
 import mindustry.world.consumers.*;
-import dvizhyha.Service;
+import dvizhyha.services.api.Service;
 import java.util.Arrays;
 
-public class ItemRanking extends Service{
+public class ItemRankingService extends Service{
     private static final long flowIntervalMs = 500;
     private static ObjectMap<Item, Float> statics;
 

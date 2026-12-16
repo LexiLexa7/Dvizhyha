@@ -1,4 +1,4 @@
-package dvizhyha;
+package dvizhyha.modules.api;
 
 public abstract class Module{
     private final String name;

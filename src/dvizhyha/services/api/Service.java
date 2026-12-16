@@ -1,4 +1,4 @@
-package dvizhyha;
+package dvizhyha.services.api;
 
 public abstract class Service{
     public abstract void onUpdate();

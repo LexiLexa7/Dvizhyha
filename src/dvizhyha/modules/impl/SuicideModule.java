@@ -1,4 +1,4 @@
-package dvizhyha.modules;
+package dvizhyha.modules.impl;
 
 import arc.math.*;
 import arc.struct.*;
@@ -7,7 +7,7 @@ import mindustry.*;
 import mindustry.core.NetClient;
 import mindustry.gen.*;
 import mindustry.world.*;
-import dvizhyha.Module;
+import dvizhyha.modules.api.Module;
 import dvizhyha.utils.Walls;
 
 public class SuicideModule extends Module{
