@@ -17,18 +17,20 @@ public class DumpModule extends Module{
     private final ItemValue value;
 
     public DumpModule(ItemValue value){
+        super("Выгрузка");
         this.value = value;
     }
 
     @Override
     protected void onEnabled(){
         lastDumpTime = -1;
+        value.suspend();
     }
 
     @Override
     protected void onDisabled(){
         lastDumpTime = -1;
-        value.suspend();
+        value.resume();
     }
 
     @Override
@@ -38,12 +40,14 @@ public class DumpModule extends Module{
     }
 
     @Override
-    protected void onUpdate(){
+    public void onUpdate(){
+        Player player = Vars.player;
+        if(player == null || !Vars.state.isGame() || Vars.state.isPaused()) return;
+
         long now = Time.millis();
         if(lastDumpTime >= 0 && now - lastDumpTime < dumpIntervalMs) return;
         lastDumpTime = now;
 
-        Player player = Vars.player;
         Unit unit = player.unit();
         if(player.dead() || unit == null || unit.dead) return;
 

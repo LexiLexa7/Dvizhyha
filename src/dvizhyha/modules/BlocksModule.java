@@ -10,7 +10,6 @@ import mindustry.game.*;
 import mindustry.world.*;
 import mindustry.world.blocks.defense.turrets.*;
 import mindustry.world.blocks.distribution.*;
-import mindustry.world.blocks.logic.*;
 import mindustry.world.blocks.power.*;
 import mindustry.type.*;
 import dvizhyha.Module;
@@ -22,6 +21,10 @@ public class BlocksModule extends Module{
     private static final long remoteBurstMs = 350;
 
     private long lastBurstTime = -1;
+
+    public BlocksModule(){
+        super("Блоки");
+    }
 
     @Override
     protected void onEnabled(){
@@ -39,7 +42,10 @@ public class BlocksModule extends Module{
     }
 
     @Override
-    protected void onUpdate(){
+    public void onUpdate(){
+        Player player = Vars.player;
+        if(player == null || !Vars.state.isGame() || Vars.state.isPaused()) return;
+
         boolean remote = Vars.net.client();
         int budget = remote ? remoteActionsPerBurst : localActionsPerBurst;
         long burstMs = remote ? remoteBurstMs : localBurstMs;
@@ -48,7 +54,6 @@ public class BlocksModule extends Module{
         if(lastBurstTime >= 0 && now - lastBurstTime < burstMs) return;
         lastBurstTime = now;
 
-        Player player = Vars.player;
         Team team = player.team();
         Seq<Building> buildings = team.data().buildings;
         if(buildings.isEmpty()) return;
@@ -78,22 +83,6 @@ public class BlocksModule extends Module{
             if(randomize(build, player)){
                 actions++;
             }
-        }
-    }
-
-    public void clearProcessors(){
-        if(Vars.player == null || !Vars.state.isGame()) return;
-
-        Player player = Vars.player;
-        boolean restricted = Vars.net.client();
-
-        for(Building build : Groups.build){
-            if(!(build instanceof LogicBlock.LogicBuild logic) || !build.isValid() || build.dead()) continue;
-            if(restricted && !build.interactable(player.team())) continue;
-            if(!((LogicBlock)build.block).accessible()) continue;
-            if(logic.code.isEmpty() && logic.links.isEmpty()) continue;
-
-            Call.tileConfig(player, build, LogicBlock.compress("", new Seq<>()));
         }
     }
 

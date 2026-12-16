@@ -17,16 +17,23 @@ public class ItemValue{
 
     private final ObjectMap<Item, Float> flow = new ObjectMap<>();
     private long lastFlowTime = -1;
+    private boolean suspended;
     private int[] flowLast;
     private int[] flowTotals;
 
     public void suspend(){
+        suspended = true;
+    }
+
+    public void resume(){
+        suspended = false;
         lastFlowTime = -1;
     }
 
     public void reset(){
         flow.clear();
         lastFlowTime = -1;
+        suspended = false;
     }
 
     public float score(Item item){
@@ -35,6 +42,8 @@ public class ItemValue{
     }
 
     public void updateFlow(Player player){
+        if(suspended || player == null || !Vars.state.isGame() || Vars.state.isPaused()) return;
+
         long now = Time.millis();
         if(lastFlowTime >= 0 && now - lastFlowTime < flowIntervalMs) return;
 

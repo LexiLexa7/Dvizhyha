@@ -43,6 +43,10 @@ public class SuicideModule extends Module{
     private int lastReleasedId = -1;
     private int releasesWithoutKill;
 
+    public SuicideModule(){
+        super("Суицид");
+    }
+
     @Override
     protected void onEnabled(){
         resetAttempt();
@@ -84,8 +88,13 @@ public class SuicideModule extends Module{
     }
 
     @Override
-    protected void onUpdate(){
+    public void onUpdate(){
         Player player = Vars.player;
+        if(player == null || !Vars.state.isGame() || Vars.state.isPaused()){
+            resetAttempt();
+            return;
+        }
+
         Unit unit = player.unit();
 
         if(player.dead() || unit == null || unit.dead){
