@@ -38,6 +38,8 @@ config/
 version.properties
 
 .attach_*
+AGENTS.MD
+AGENTS.md
 ## Java
 
 *.class
