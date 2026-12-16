@@ -7,28 +7,38 @@ import mindustry.gen.*;
 import mindustry.type.*;
 import mindustry.world.*;
 import mindustry.world.blocks.storage.StorageBlock;
+import dvizhyha.Module;
 import dvizhyha.utils.ItemValue;
 
-public class DumpModule{
+public class DumpModule extends Module{
     private static final long dumpIntervalMs = 300;
 
     private long lastDumpTime = -1;
-    private final ItemValue value = new ItemValue();
+    private final ItemValue value;
 
-    public void reset(){
+    public DumpModule(ItemValue value){
+        this.value = value;
+    }
+
+    @Override
+    protected void onEnabled(){
+        lastDumpTime = -1;
+    }
+
+    @Override
+    protected void onDisabled(){
+        lastDumpTime = -1;
+        value.suspend();
+    }
+
+    @Override
+    protected void onReset(){
         lastDumpTime = -1;
         value.reset();
     }
 
-    public void pause(){
-        lastDumpTime = -1;
-    }
-
-    public void updateFlow(Player player){
-        value.updateFlow(player);
-    }
-
-    public void update(){
+    @Override
+    protected void onUpdate(){
         long now = Time.millis();
         if(lastDumpTime >= 0 && now - lastDumpTime < dumpIntervalMs) return;
         lastDumpTime = now;

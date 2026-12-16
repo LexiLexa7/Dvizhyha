@@ -8,15 +8,13 @@ import mindustry.game.EventType.*;
 import mindustry.mod.*;
 import mindustry.ui.*;
 import dvizhyha.modules.*;
+import dvizhyha.utils.ItemValue;
 
 public class DvizhyhaMod extends Mod{
-    public static boolean blocksEnabled = false;
-    public static boolean unitsEnabled = false;
-    public static boolean dumpEnabled = false;
-
     private final BlocksModule blocks = new BlocksModule();
     private final SuicideModule suicide = new SuicideModule();
-    private final DumpModule dump = new DumpModule();
+    private final ItemValue itemValue = new ItemValue();
+    private final DumpModule dump = new DumpModule(itemValue);
 
     public DvizhyhaMod(){
         Log.info("Loaded DvizhyhaMod constructor.");
@@ -27,9 +25,6 @@ public class DvizhyhaMod extends Mod{
     }
 
     private void resetAll(){
-        blocksEnabled = false;
-        unitsEnabled = false;
-        dumpEnabled = false;
         blocks.reset();
         suicide.reset();
         dump.reset();
@@ -44,19 +39,16 @@ public class DvizhyhaMod extends Mod{
             table.marginRight(10f);
             table.visible(() -> Vars.state.isGame());
 
-            table.button(b -> b.label(() -> blocksEnabled ? "Блоки: ON" : "Блоки: OFF").pad(4f),
-                Styles.flatBordert, () -> blocksEnabled = !blocksEnabled
+            table.button(b -> b.label(() -> blocks.isEnabled() ? "Блоки: ON" : "Блоки: OFF").pad(4f),
+                Styles.flatBordert, () -> blocks.setEnabled(!blocks.isEnabled())
             ).size(170f, 40f).row();
 
-            table.button(b -> b.label(() -> unitsEnabled ? "Суицид: ON" : "Суицид: OFF").pad(4f),
-                Styles.flatBordert, () -> {
-                    unitsEnabled = !unitsEnabled;
-                    if(!unitsEnabled) suicide.reset();
-                }
+            table.button(b -> b.label(() -> suicide.isEnabled() ? "Суицид: ON" : "Суицид: OFF").pad(4f),
+                Styles.flatBordert, () -> suicide.setEnabled(!suicide.isEnabled())
             ).size(170f, 40f).padTop(4f).row();
 
-            table.button(b -> b.label(() -> dumpEnabled ? "Выгрузка: ON" : "Выгрузка: OFF").pad(4f),
-                Styles.flatBordert, () -> dumpEnabled = !dumpEnabled
+            table.button(b -> b.label(() -> dump.isEnabled() ? "Выгрузка: ON" : "Выгрузка: OFF").pad(4f),
+                Styles.flatBordert, () -> dump.setEnabled(!dump.isEnabled())
             ).size(170f, 40f).padTop(4f).row();
 
             table.button(b -> b.label(() -> "Очистить процессоры").pad(4f),
@@ -66,30 +58,15 @@ public class DvizhyhaMod extends Mod{
     }
 
     private void update(){
-        if(Vars.player == null || !Vars.state.isGame() || Vars.state.isPaused()){
-            blocks.pause();
-            suicide.pause();
-            dump.pause();
-            return;
-        }
+        if(Vars.player == null || !Vars.state.isGame() || Vars.state.isPaused()) return;
 
-        if(blocksEnabled){
-            blocks.update();
-        }else{
-            blocks.pause();
-        }
-
-        if(unitsEnabled){
-            suicide.update();
-        }else{
-            suicide.pause();
-        }
-
-        if(dumpEnabled){
+        if(dump.isEnabled()){
             dump.update();
         }else{
-            dump.pause();
-            dump.updateFlow(Vars.player);
+            itemValue.updateFlow(Vars.player);
         }
+
+        blocks.update();
+        suicide.update();
     }
 }

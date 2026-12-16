@@ -20,6 +20,10 @@ public class ItemValue{
     private int[] flowLast;
     private int[] flowTotals;
 
+    public void suspend(){
+        lastFlowTime = -1;
+    }
+
     public void reset(){
         flow.clear();
         lastFlowTime = -1;

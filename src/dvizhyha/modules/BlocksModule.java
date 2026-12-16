@@ -13,8 +13,9 @@ import mindustry.world.blocks.distribution.*;
 import mindustry.world.blocks.logic.*;
 import mindustry.world.blocks.power.*;
 import mindustry.type.*;
+import dvizhyha.Module;
 
-public class BlocksModule{
+public class BlocksModule extends Module{
     private static final int localActionsPerBurst = 50;
     private static final long localBurstMs = 100;
     private static final int remoteActionsPerBurst = 25;
@@ -22,15 +23,23 @@ public class BlocksModule{
 
     private long lastBurstTime = -1;
 
-    public void reset(){
+    @Override
+    protected void onEnabled(){
         lastBurstTime = -1;
     }
 
-    public void pause(){
+    @Override
+    protected void onDisabled(){
         lastBurstTime = -1;
     }
 
-    public void update(){
+    @Override
+    protected void onReset(){
+        lastBurstTime = -1;
+    }
+
+    @Override
+    protected void onUpdate(){
         boolean remote = Vars.net.client();
         int budget = remote ? remoteActionsPerBurst : localActionsPerBurst;
         long burstMs = remote ? remoteBurstMs : localBurstMs;

@@ -7,10 +7,10 @@ import mindustry.*;
 import mindustry.core.NetClient;
 import mindustry.gen.*;
 import mindustry.world.*;
-import dvizhyha.DvizhyhaMod;
+import dvizhyha.Module;
 import dvizhyha.utils.Walls;
 
-public class SuicideModule{
+public class SuicideModule extends Module{
     private static final int phaseIdle = 0, phaseAcquiring = 1, phaseKilling = 2;
 
     private static final long attemptTimeoutMs = 10000;
@@ -43,15 +43,25 @@ public class SuicideModule{
     private int lastReleasedId = -1;
     private int releasesWithoutKill;
 
-    public void reset(){
-        pause();
-        usedIds.clear();
-        lastReleasedId = -1;
-        releasesWithoutKill = 0;
+    @Override
+    protected void onEnabled(){
+        resetAttempt();
+    }
+
+    @Override
+    protected void onDisabled(){
+        resetAttempt();
+        clearReleased();
+    }
+
+    @Override
+    protected void onReset(){
+        resetAttempt();
+        clearReleased();
         walls.reset();
     }
 
-    public void pause(){
+    private void resetAttempt(){
         phase = phaseIdle;
         unitId = -1;
         wall = null;
@@ -67,12 +77,19 @@ public class SuicideModule{
         quietUntil = 0;
     }
 
-    public void update(){
+    private void clearReleased(){
+        usedIds.clear();
+        lastReleasedId = -1;
+        releasesWithoutKill = 0;
+    }
+
+    @Override
+    protected void onUpdate(){
         Player player = Vars.player;
         Unit unit = player.unit();
 
         if(player.dead() || unit == null || unit.dead){
-            pause();
+            resetAttempt();
             return;
         }
 
@@ -221,7 +238,7 @@ public class SuicideModule{
         }
 
         if(now - attemptStart > attemptTimeoutMs){
-            DvizhyhaMod.unitsEnabled = false;
+            setEnabled(false);
         }
     }
 
@@ -230,8 +247,7 @@ public class SuicideModule{
 
         Tile on = unit.tileOn();
         if(on == null || on != wall){
-            DvizhyhaMod.unitsEnabled = false;
-            reset();
+            setEnabled(false);
             return;
         }
 
@@ -239,8 +255,7 @@ public class SuicideModule{
             Unit previous = Groups.unit.getByID(lastReleasedId);
             if(previous != null && !previous.dead && !walls.standsIn(previous)){
                 if(++releasesWithoutKill >= maxReleasesWithoutKill){
-                    DvizhyhaMod.unitsEnabled = false;
-                    reset();
+                    setEnabled(false);
                     return;
                 }
             }else{
@@ -254,8 +269,7 @@ public class SuicideModule{
         Unit next = findTarget(player);
         if(next == null){
             Call.unitClear(player);
-            DvizhyhaMod.unitsEnabled = false;
-            reset();
+            setEnabled(false);
             return;
         }
 
