@@ -11,11 +11,12 @@ import dvizhyha.modules.*;
 import dvizhyha.utils.*;
 
 public class DvizhyhaMod extends Mod{
-    private final ItemValue itemValue = new ItemValue();
+    private final ItemRanking itemRanking = new ItemRanking();
+    private final Service[] services = {itemRanking};
     private final Module[] modules = {
         new BlocksModule(),
         new SuicideModule(),
-        new DumpModule(itemValue)
+        new DumpModule(itemRanking)
     };
 
     public DvizhyhaMod(){
@@ -27,6 +28,10 @@ public class DvizhyhaMod extends Mod{
     }
 
     private void resetAll(){
+        for(Service service : services){
+            service.reset();
+        }
+
         for(Module module : modules){
             module.reset();
         }
@@ -54,7 +59,9 @@ public class DvizhyhaMod extends Mod{
     }
 
     private void update(){
-        itemValue.updateFlow(Vars.player);
+        for(Service service : services){
+            service.onUpdate();
+        }
 
         for(Module module : modules){
             if(module.isEnabled()){

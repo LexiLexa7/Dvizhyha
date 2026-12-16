@@ -9,9 +9,10 @@ import mindustry.world.*;
 import mindustry.world.blocks.production.*;
 import mindustry.world.blocks.storage.StorageBlock;
 import mindustry.world.consumers.*;
+import dvizhyha.Service;
 import java.util.Arrays;
 
-public class ItemValue{
+public class ItemRanking extends Service{
     private static final long flowIntervalMs = 500;
     private static ObjectMap<Item, Float> statics;
 
@@ -21,29 +22,11 @@ public class ItemValue{
     private int[] flowLast;
     private int[] flowTotals;
 
-    public void suspend(){
-        suspended = true;
-    }
+    @Override
+    public void onUpdate(){
+        if(suspended || Vars.player == null || !Vars.state.isGame() || Vars.state.isPaused()) return;
 
-    public void resume(){
-        suspended = false;
-        lastFlowTime = -1;
-    }
-
-    public void reset(){
-        flow.clear();
-        lastFlowTime = -1;
-        suspended = false;
-    }
-
-    public float score(Item item){
-        if(statics == null) statics = compute();
-        return statics.get(item, item.cost) / (1f + flow.get(item, 0f));
-    }
-
-    public void updateFlow(Player player){
-        if(suspended || player == null || !Vars.state.isGame() || Vars.state.isPaused()) return;
-
+        Player player = Vars.player;
         long now = Time.millis();
         if(lastFlowTime >= 0 && now - lastFlowTime < flowIntervalMs) return;
 
@@ -78,6 +61,27 @@ public class ItemValue{
             if(value < 0.001f) value = 0f;
             flow.put(item, value);
         }
+    }
+
+    @Override
+    public void reset(){
+        flow.clear();
+        lastFlowTime = -1;
+        suspended = false;
+    }
+
+    public void suspend(){
+        suspended = true;
+    }
+
+    public void resume(){
+        suspended = false;
+        lastFlowTime = -1;
+    }
+
+    public float score(Item item){
+        if(statics == null) statics = compute();
+        return statics.get(item, item.cost) / (1f + flow.get(item, 0f));
     }
 
     private void fill(Player player){

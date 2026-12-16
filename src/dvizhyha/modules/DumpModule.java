@@ -8,35 +8,34 @@ import mindustry.type.*;
 import mindustry.world.*;
 import mindustry.world.blocks.storage.StorageBlock;
 import dvizhyha.Module;
-import dvizhyha.utils.ItemValue;
+import dvizhyha.utils.ItemRanking;
 
 public class DumpModule extends Module{
     private static final long dumpIntervalMs = 300;
 
     private long lastDumpTime = -1;
-    private final ItemValue value;
+    private final ItemRanking ranking;
 
-    public DumpModule(ItemValue value){
+    public DumpModule(ItemRanking ranking){
         super("Выгрузка");
-        this.value = value;
+        this.ranking = ranking;
     }
 
     @Override
     protected void onEnabled(){
         lastDumpTime = -1;
-        value.suspend();
+        ranking.suspend();
     }
 
     @Override
     protected void onDisabled(){
         lastDumpTime = -1;
-        value.resume();
+        ranking.resume();
     }
 
     @Override
     protected void onReset(){
         lastDumpTime = -1;
-        value.reset();
     }
 
     @Override
@@ -69,7 +68,7 @@ public class DumpModule extends Module{
 
             for(Item candidate : Vars.content.items()){
                 if(build.items.get(candidate) <= 0) continue;
-                float score = value.score(candidate);
+                float score = ranking.score(candidate);
                 if(score > bestScore){
                     bestScore = score;
                     bestBuild = build;
