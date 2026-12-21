@@ -1,12 +1,15 @@
 package dvizhyha.modules.impl;
 
+import arc.math.*;
 import arc.struct.*;
 import arc.util.*;
 import mindustry.*;
+import mindustry.content.*;
 import mindustry.entities.units.*;
 import mindustry.gen.*;
 import mindustry.type.*;
 import mindustry.world.*;
+import mindustry.world.blocks.ConstructBlock.*;
 import dvizhyha.modules.api.Module;
 
 public class DemolitionModule extends Module{
@@ -14,17 +17,14 @@ public class DemolitionModule extends Module{
     private static final int productionPriority = 1;
     private static final int otherPriority = 2;
     private static final int infrastructurePriority = 3;
-    private static final long actionIntervalMs = 50;
-    private static final long rescanDelayMs = 1000;
+    private static final int maxPending = 10;
+    private static final long actionIntervalMs = 25;
+    private static final long pendingTimeoutMs = 1500;
+    private static final long failedCooldownMs = 4000;
 
-    private final Seq<Target> targets = new Seq<>();
-    private final IntSet processed = new IntSet();
-
-    private BuildPlan pendingPlan;
-    private Unit pendingUnit;
+    private final Seq<Pending> pending = new Seq<>();
+    private final IntMap<Long> failedUntil = new IntMap<>();
     private long lastActionAt;
-    private long rescanAt;
-    private int nextTarget;
 
     public DemolitionModule(){
         super("Снос");
@@ -32,101 +32,121 @@ public class DemolitionModule extends Module{
 
     @Override
     protected void onEnabled(){
-        resetQueue();
-        rebuildQueue();
+        resetState();
     }
 
     @Override
     protected void onDisabled(){
-        resetQueue();
+        resetState();
     }
 
     @Override
     protected void onReset(){
-        resetQueue();
+        resetState();
     }
 
-    private void resetQueue(){
-        cancelPending();
-        targets.clear();
-        processed.clear();
-        lastActionAt = 0;
-        rescanAt = 0;
-        nextTarget = 0;
-    }
-
-    private void cancelPending(){
-        if(pendingPlan != null && pendingUnit != null && pendingUnit.isAdded()){
-            pendingUnit.removeBuild(pendingPlan.x, pendingPlan.y, true);
+    private void resetState(){
+        for(Pending entry : pending){
+            entry.cancel();
         }
-        pendingPlan = null;
-        pendingUnit = null;
+        pending.clear();
+        failedUntil.clear();
+        lastActionAt = 0;
     }
 
     @Override
     public void onUpdate(){
-        cancelPending();
-
         Player player = Vars.player;
-        if(player == null || !Vars.state.isGame() || Vars.state.isPaused() || player.dead() || !player.isBuilder()) return;
+        if(player == null || !Vars.state.isGame() || Vars.state.isPaused()) return;
+
+        long now = Time.millis();
+        updatePending(now);
+
+        if(player.dead() || !player.isBuilder()) return;
 
         Unit unit = player.unit();
         if(unit == null || unit.dead || !unit.canBuild() || !unit.updateBuilding) return;
+        if(pending.size >= maxPending) return;
+        if(now - lastActionAt < actionIntervalMs) return;
 
-        long now = Time.millis();
+        Tile target = findTarget(unit, now);
+        if(target == null) return;
 
-        if(nextTarget >= targets.size){
-            if(now < rescanAt) return;
-            rebuildQueue();
-            if(targets.isEmpty()){
-                rescanAt = now + rescanDelayMs;
-                return;
+        BuildPlan plan = new BuildPlan(target.x, target.y);
+        unit.addBuild(plan, false);
+        pending.add(new Pending(plan, unit, target, now));
+        lastActionAt = now;
+    }
+
+    private void updatePending(long now){
+        for(int i = pending.size - 1; i >= 0; i--){
+            Pending entry = pending.get(i);
+            boolean started = entry.tile.block() != entry.block;
+            boolean timedOut = now - entry.since >= pendingTimeoutMs;
+
+            if(started || timedOut){
+                entry.cancel();
+                if(timedOut){
+                    failedUntil.put(entry.tile.pos(), now + failedCooldownMs);
+                }
+                pending.remove(i);
+            }
+        }
+    }
+
+    private Tile findTarget(Unit unit, long now){
+        float range = unit.type.buildRange;
+        int radius = (int)Math.ceil(range / Vars.tilesize) + 1;
+        int cx = Mathf.round(unit.x / Vars.tilesize);
+        int cy = Mathf.round(unit.y / Vars.tilesize);
+        int minX = Math.max(0, cx - radius), maxX = Math.min(Vars.world.width() - 1, cx + radius);
+        int minY = Math.max(0, cy - radius), maxY = Math.min(Vars.world.height() - 1, cy + radius);
+
+        Tile best = null;
+        int bestPriority = Integer.MAX_VALUE;
+        float bestDistance = Float.MAX_VALUE;
+
+        for(int x = minX; x <= maxX; x++){
+            for(int y = minY; y <= maxY; y++){
+                Tile tile = Vars.world.tile(x, y);
+                if(tile == null || tile.block() == Blocks.air) continue;
+                if(tile.build instanceof ConstructBuild) continue;
+                if(tile.build != null && tile.build.tile != tile) continue;
+                if(hasPlan(unit, tile)) continue;
+                if(!inRange(unit, tile, range) || !Build.validBreak(unit.team(), x, y)) continue;
+                if(isPending(tile) || retryBlocked(tile, now)) continue;
+
+                int priority = priority(tile.block());
+                float distance = unit.dst2(planX(tile), planY(tile));
+
+                if(priority < bestPriority || (priority == bestPriority && distance < bestDistance)){
+                    best = tile;
+                    bestPriority = priority;
+                    bestDistance = distance;
+                }
             }
         }
 
-        if(now - lastActionAt < actionIntervalMs) return;
-
-        Target target = targets.get(nextTarget++);
-        Tile tile = target.tile;
-        if(!isValidTarget(unit, tile)) return;
-
-        BuildPlan plan = new BuildPlan(tile.x, tile.y);
-        unit.addBuild(plan, false);
-
-        pendingPlan = plan;
-        pendingUnit = unit;
-        lastActionAt = now;
-        processed.add(tile.pos());
-        Call.beginBreak(unit, unit.team(), tile.x, tile.y);
+        return best;
     }
 
-    private void rebuildQueue(){
-        targets.clear();
-        nextTarget = 0;
-
-        Player player = Vars.player;
-        if(player == null || player.unit() == null || Vars.world == null || Vars.world.tiles == null) return;
-
-        Unit unit = player.unit();
-        float range = Vars.state.rules.infiniteResources ? Float.MAX_VALUE : unit.type.buildRange;
-
-        for(Tile tile : Vars.world.tiles){
-            if(tile.build != null && tile.build.tile != tile) continue;
-            if(processed.contains(tile.pos()) || !inRange(unit, tile, range)) continue;
-            if(!Build.validBreak(unit.team(), tile.x, tile.y)) continue;
-            targets.add(new Target(tile, priority(tile.block()), unit.dst2(planX(tile), planY(tile))));
+    private boolean hasPlan(Unit unit, Tile tile){
+        for(BuildPlan plan : unit.plans){
+            if(plan.x == tile.x && plan.y == tile.y) return true;
         }
-
-        targets.sort((first, second) -> {
-            int priority = Integer.compare(first.priority, second.priority);
-            return priority != 0 ? priority : Float.compare(first.distance, second.distance);
-        });
+        return false;
     }
 
-    private boolean isValidTarget(Unit unit, Tile tile){
-        if(tile == null || tile.build != null && tile.build.tile != tile) return false;
-        float range = Vars.state.rules.infiniteResources ? Float.MAX_VALUE : unit.type.buildRange;
-        return inRange(unit, tile, range) && Build.validBreak(unit.team(), tile.x, tile.y);
+    private boolean isPending(Tile tile){
+        for(Pending entry : pending){
+            if(entry.tile == tile) return true;
+        }
+        return false;
+    }
+
+    private boolean retryBlocked(Tile tile, long now){
+        Long until = failedUntil.get(tile.pos());
+        return until != null && until > now;
     }
 
     private boolean inRange(Unit unit, Tile tile, float range){
@@ -152,15 +172,25 @@ public class DemolitionModule extends Module{
         return otherPriority;
     }
 
-    private static class Target{
+    private static class Pending{
+        final BuildPlan plan;
+        final Unit unit;
         final Tile tile;
-        final int priority;
-        final float distance;
+        final Block block;
+        final long since;
 
-        Target(Tile tile, int priority, float distance){
+        Pending(BuildPlan plan, Unit unit, Tile tile, long since){
+            this.plan = plan;
+            this.unit = unit;
             this.tile = tile;
-            this.priority = priority;
-            this.distance = distance;
+            this.block = tile.block();
+            this.since = since;
+        }
+
+        void cancel(){
+            if(unit.isAdded()){
+                unit.removeBuild(plan.x, plan.y, true);
+            }
         }
     }
 }
