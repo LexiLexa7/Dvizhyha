@@ -19,7 +19,8 @@ public class DvizhyhaMod extends Mod{
     private final Module[] modules = {
         new BlocksModule(),
         new SuicideModule(),
-        new DumpModule(itemRanking)
+        new DumpModule(itemRanking),
+        new DemolitionModule()
     };
 
     public DvizhyhaMod(){
