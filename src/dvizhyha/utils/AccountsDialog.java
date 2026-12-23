@@ -14,13 +14,16 @@ import static mindustry.Vars.*;
 
 public class AccountsDialog extends BaseDialog{
     private static final String settingKey = "dvizhyha-accounts";
+    private static final float hueStep = 15f;
+    private static final float shadeStep = 0.1f;
 
     private final Seq<String> names = new Seq<>();
     private final Table list = new Table();
     private final Color color = Color.white.cpy();
     private ColorPicker picker;
     private TextField input;
-    private Label counter;
+    private Slider hueSlider;
+    private Slider shadeSlider;
 
     public AccountsDialog(){
         super("Аккаунты");
@@ -41,16 +44,15 @@ public class AccountsDialog extends BaseDialog{
             row.button("Добавить", this::addCurrent).size(120f, 54f);
         }).growX().row();
 
-        counter = new Label("0 / " + maxNameLength);
-        counter.update(() -> {
-            int size = bytes(compose());
+        cont.table(row -> {
+            row.add("Оттенок").padRight(8f);
+            hueSlider = row.slider(0f, 360f, hueStep, 0f, this::updateHue).growX().get();
+        }).growX().padTop(8f).row();
 
-            counter.setText(size + " / " + maxNameLength);
-            counter.setColor(size > maxNameLength ? Color.scarlet : Color.lightGray);
-        });
-
-        cont.add(counter).left().padLeft(6f).padBottom(2f);
-        cont.row();
+        cont.table(row -> {
+            row.add("Яркость").padRight(8f);
+            shadeSlider = row.slider(0f, 1f, shadeStep, 1f, this::updateShade).growX().get();
+        }).growX().padBottom(6f).row();
 
         ScrollPane scroll = cont.pane(pane -> {
             pane.left().top();
@@ -62,6 +64,7 @@ public class AccountsDialog extends BaseDialog{
 
         shown(() -> {
             input.setText(Core.settings.getString("name", ""));
+            syncSliders();
             refresh();
         });
     }
@@ -82,7 +85,27 @@ public class AccountsDialog extends BaseDialog{
             picker = new ColorPicker();
         }
 
-        picker.show(color, picked -> color.set(picked));
+        picker.show(color, false, picked -> {
+            color.set(picked);
+            syncSliders();
+        });
+    }
+
+    private void updateHue(float value){
+        float[] hsv = color.toHsv(new float[3]);
+
+        color.fromHsv(value, hsv[1] < 0.001f ? 1f : hsv[1], hsv[2]);
+    }
+
+    private void updateShade(float value){
+        color.value(value);
+    }
+
+    private void syncSliders(){
+        float[] hsv = color.toHsv(new float[3]);
+
+        hueSlider.setValue(hsv[0], false);
+        shadeSlider.setValue(hsv[2], false);
     }
 
     private void addCurrent(){
@@ -113,7 +136,7 @@ public class AccountsDialog extends BaseDialog{
 
         if(color.equals(Color.white)) return name;
 
-        return "[#" + color.toString().toUpperCase() + "]" + name + "[]";
+        return "[#" + color.toString().substring(0, 6).toUpperCase() + "]" + name + "[]";
     }
 
     private int bytes(String text){
