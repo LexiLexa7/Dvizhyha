@@ -24,7 +24,7 @@ public class AccountsDialog extends BaseDialog{
         addCloseButton();
 
         cont.table(row -> {
-            input = row.field(Core.settings.getString("name"), text -> {}).growX().maxTextLength(maxNameLength).get();
+            input = row.field(Core.settings.getString("name", ""), text -> {}).growX().maxTextLength(maxNameLength).get();
             row.button("Добавить", this::addCurrent).size(120f, 54f);
         }).growX().row();
 
@@ -37,7 +37,7 @@ public class AccountsDialog extends BaseDialog{
         scroll.setScrollingDisabled(true, false);
 
         shown(() -> {
-            input.setText(Core.settings.getString("name"));
+            input.setText(Core.settings.getString("name", ""));
             refresh();
         });
     }
@@ -76,7 +76,7 @@ public class AccountsDialog extends BaseDialog{
     }
 
     private void load(){
-        String raw = Core.settings.getString(settingKey);
+        String raw = Core.settings.getString(settingKey, "");
 
         if(raw.isEmpty()) return;
 
