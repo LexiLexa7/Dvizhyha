@@ -47,7 +47,7 @@ public class JoinAccounts{
         if(first == row) return;
 
         row = first;
-        first.button("Аккаунты", JoinAccounts::show).size(110f, 54f);
+        first.button("Аккаунты", JoinAccounts::show).size(150f, 54f);
     }
 
     private static void show(){
