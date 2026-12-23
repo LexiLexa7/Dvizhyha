@@ -20,7 +20,7 @@ public class AccountsDialog extends BaseDialog{
     private final Seq<String> names = new Seq<>();
     private final Table list = new Table();
     private final Color color = Color.white.cpy();
-    private ColorPicker picker;
+    private BaseDialog colorDialog;
     private TextField input;
     private Slider hueSlider;
     private Slider shadeSlider;
@@ -36,35 +36,27 @@ public class AccountsDialog extends BaseDialog{
             if(isShown()) pack();
         });
 
-        cont.table(row -> {
-            ImageButton swatch = row.button(Tex.whiteui, Styles.squarei, 40, this::pick).size(54f).get();
-            swatch.update(() -> swatch.getStyle().imageUpColor = color);
+        cont.table(body -> {
+            body.table(row -> {
+                ImageButton swatch = row.button(Tex.whiteui, Styles.squarei, 40, this::pick).size(54f).get();
+                swatch.update(() -> swatch.getStyle().imageUpColor = color);
 
-            input = row.field(Core.settings.getString("name", ""), text -> {}).growX().pad(8f).maxTextLength(maxNameLength).get();
-            row.button("Добавить", this::addCurrent).size(120f, 54f);
-        }).growX().row();
+                input = row.field(Core.settings.getString("name", ""), text -> {}).growX().pad(8f).maxTextLength(maxNameLength).get();
+                row.button(Icon.add, Styles.emptyi, this::addCurrent).size(44f).pad(4f);
+            }).growX().padLeft(8f).padRight(4f).row();
 
-        cont.table(row -> {
-            row.add("Оттенок").padRight(8f);
-            hueSlider = row.slider(0f, 360f, hueStep, 0f, this::updateHue).growX().get();
-        }).growX().padTop(8f).row();
+            ScrollPane scroll = body.pane(pane -> {
+                pane.left().top();
+                pane.add(list).growX().pad(4f);
+            }).grow().get();
 
-        cont.table(row -> {
-            row.add("Яркость").padRight(8f);
-            shadeSlider = row.slider(0f, 1f, shadeStep, 1f, this::updateShade).growX().get();
-        }).growX().padBottom(6f).row();
-
-        ScrollPane scroll = cont.pane(pane -> {
-            pane.left().top();
-            pane.add(list).growX().pad(4f);
-        }).grow().get();
-
-        scroll.setFadeScrollBars(false);
-        scroll.setScrollingDisabled(true, false);
+            scroll.setFadeScrollBars(false);
+            scroll.setScrollbarsOnTop(true);
+            scroll.setScrollingDisabled(true, false);
+        }).grow();
 
         shown(() -> {
             input.setText(Core.settings.getString("name", ""));
-            syncSliders();
             refresh();
         });
     }
@@ -81,14 +73,29 @@ public class AccountsDialog extends BaseDialog{
     }
 
     private void pick(){
-        if(picker == null){
-            picker = new ColorPicker();
+        if(colorDialog == null){
+            colorDialog = new BaseDialog("Цвет ника");
+            colorDialog.setFillParent(false);
+            colorDialog.addCloseButton();
+
+            Image preview = new Image(Tex.whiteui);
+            preview.update(() -> preview.setColor(color));
+            colorDialog.cont.add(preview).size(140f).pad(8f).row();
+
+            colorDialog.cont.table(row -> {
+                row.add("Оттенок").padRight(8f);
+                hueSlider = row.slider(0f, 360f, hueStep, 0f, this::updateHue).growX().get();
+            }).width(300f).row();
+
+            colorDialog.cont.table(row -> {
+                row.add("Яркость").padRight(8f);
+                shadeSlider = row.slider(0f, 1f, shadeStep, 1f, this::updateShade).growX().get();
+            }).width(300f).padBottom(4f).row();
+
+            colorDialog.shown(this::syncSliders);
         }
 
-        picker.show(color, false, picked -> {
-            color.set(picked);
-            syncSliders();
-        });
+        colorDialog.show();
     }
 
     private void updateHue(float value){
