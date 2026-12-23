@@ -27,6 +27,7 @@ public class DvizhyhaMod extends Mod{
         Log.info("Loaded DvizhyhaMod constructor.");
 
         Events.on(ClientLoadEvent.class, e -> buildHud());
+        Events.on(ClientLoadEvent.class, e -> JoinAccounts.install());
         Events.on(WorldLoadEvent.class, e -> resetAll());
         Events.run(Trigger.update, this::update);
     }
