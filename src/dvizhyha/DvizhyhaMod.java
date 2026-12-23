@@ -56,7 +56,7 @@ public class DvizhyhaMod extends Mod{
                 ).size(170f, 40f).padTop(4f).row();
             }
 
-            table.button(b -> b.label(() -> "Очистить процессоры").pad(4f),
+            table.button(b -> b.label(() -> "Очистить логику").pad(4f),
                 Styles.flatBordert, ProcessorWipe::clear
             ).size(170f, 40f);
         });
