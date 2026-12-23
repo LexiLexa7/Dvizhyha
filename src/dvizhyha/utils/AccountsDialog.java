@@ -24,6 +24,8 @@ public class AccountsDialog extends BaseDialog{
     private TextField input;
     private Slider hueSlider;
     private Slider shadeSlider;
+    private float hue;
+    private float sat;
 
     public AccountsDialog(){
         super("Аккаунты");
@@ -98,21 +100,33 @@ public class AccountsDialog extends BaseDialog{
         colorDialog.show();
     }
 
-    private void updateHue(float value){
+    private void rememberHsv(){
         float[] hsv = color.toHsv(new float[3]);
 
-        color.fromHsv(value, hsv[1] < 0.001f ? 1f : hsv[1], hsv[2]);
+        if(hsv[2] > 0.001f){
+            hue = hsv[0];
+            sat = hsv[1];
+        }
+    }
+
+    private void updateHue(float value){
+        rememberHsv();
+        hue = value;
+
+        color.fromHsv(hue, sat < 0.001f ? 1f : sat, color.value());
     }
 
     private void updateShade(float value){
-        color.value(value);
+        rememberHsv();
+
+        color.fromHsv(hue, sat, value);
     }
 
     private void syncSliders(){
-        float[] hsv = color.toHsv(new float[3]);
+        rememberHsv();
 
-        hueSlider.setValue(hsv[0], false);
-        shadeSlider.setValue(hsv[2], false);
+        hueSlider.setValue(hue, false);
+        shadeSlider.setValue(color.value(), false);
     }
 
     private void addCurrent(){
