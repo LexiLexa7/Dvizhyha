@@ -7,6 +7,7 @@ import mindustry.gen.*;
 import mindustry.type.*;
 import mindustry.world.*;
 import mindustry.world.blocks.storage.StorageBlock;
+import dvizhyha.modules.api.Category;
 import dvizhyha.modules.api.Module;
 import dvizhyha.modules.api.Setting;
 import dvizhyha.services.impl.ItemRankingService;
@@ -24,18 +25,18 @@ public class DumpModule extends Module{
     private long lastDumpTime = -1;
 
     public DumpModule(ItemRankingService ranking){
-        super("Выгрузка");
+        super("Выгрузка", "Сбрасывает предметы из ближайших хранилищ вашей команды", Category.EXPLOIT);
         this.ranking = ranking;
     }
 
     @Override
-    protected void onEnabled(){
+    public void onEnable(){
         lastDumpTime = -1;
         ranking.suspend();
     }
 
     @Override
-    protected void onDisabled(){
+    public void onDisable(){
         lastDumpTime = -1;
         ranking.resume();
     }

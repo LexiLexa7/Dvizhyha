@@ -54,6 +54,18 @@ public class ModuleManager{
         return modules;
     }
 
+    public Seq<Module> modulesByCategory(Category category){
+        Seq<Module> result = new Seq<>();
+
+        for(Module module : modules){
+            if(module.category == category){
+                result.add(module);
+            }
+        }
+
+        return result;
+    }
+
     public Seq<Service> services(){
         return services;
     }

@@ -29,6 +29,8 @@ public class DvizhyhaMod extends Mod{
         modules.register(new DemolitionModule());
         modules.register(new SpamModule(chatHistory));
         modules.register(new TeleportModule());
+        modules.register(new TestExploit());
+        modules.register(new FreeZoom());
         modules.init();
 
         hud = new HudController(modules);

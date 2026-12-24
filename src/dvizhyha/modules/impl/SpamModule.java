@@ -1,6 +1,7 @@
 package dvizhyha.modules.impl;
 
 import arc.util.Time;
+import dvizhyha.modules.api.Category;
 import dvizhyha.modules.api.Module;
 import dvizhyha.modules.api.Setting;
 import dvizhyha.services.impl.ChatHistoryService;
@@ -26,7 +27,7 @@ public class SpamModule extends Module{
     private long lastSent;
 
     public SpamModule(ChatHistoryService chat){
-        super("Автоспам");
+        super("Автоспам", "Автоматически отправляет сообщение в чат", Category.PLAYER);
         this.chat = chat;
     }
 

@@ -6,6 +6,7 @@ import arc.util.*;
 import mindustry.*;
 import mindustry.gen.*;
 import mindustry.world.*;
+import dvizhyha.modules.api.Category;
 import dvizhyha.modules.api.Module;
 import dvizhyha.utils.Teleport;
 import dvizhyha.utils.Walls;
@@ -44,16 +45,16 @@ public class SuicideModule extends Module{
     private int releasesWithoutKill;
 
     public SuicideModule(){
-        super("Суицид");
+        super("Суицид", "Уничтожает юниты вашей команды через телепорт в смертельную стену", Category.EXPLOIT);
     }
 
     @Override
-    protected void onEnabled(){
+    public void onEnable(){
         resetAttempt();
     }
 
     @Override
-    protected void onDisabled(){
+    public void onDisable(){
         resetAttempt();
         clearReleased();
     }

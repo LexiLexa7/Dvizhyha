@@ -12,6 +12,7 @@ import mindustry.world.blocks.defense.turrets.*;
 import mindustry.world.blocks.distribution.*;
 import mindustry.world.blocks.power.*;
 import mindustry.type.*;
+import dvizhyha.modules.api.Category;
 import dvizhyha.modules.api.Module;
 import dvizhyha.modules.api.Setting;
 
@@ -45,16 +46,16 @@ public class BlocksModule extends Module{
     private long lastBurstTime = -1;
 
     public BlocksModule(){
-        super("Блоки");
+        super("Блоки", "Хаотично меняет состояние блоков вашей команды", Category.EXPLOIT);
     }
 
     @Override
-    protected void onEnabled(){
+    public void onEnable(){
         lastBurstTime = -1;
     }
 
     @Override
-    protected void onDisabled(){
+    public void onDisable(){
         lastBurstTime = -1;
     }
 

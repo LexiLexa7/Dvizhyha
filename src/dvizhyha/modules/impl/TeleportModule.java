@@ -7,6 +7,7 @@ import arc.math.*;
 import arc.math.geom.*;
 import arc.scene.ui.layout.*;
 import arc.util.*;
+import dvizhyha.modules.api.Category;
 import dvizhyha.modules.api.Module;
 import dvizhyha.modules.api.Setting;
 import dvizhyha.utils.Teleport;
@@ -45,7 +46,7 @@ public class TeleportModule extends Module{
     private long verifyStart;
 
     public TeleportModule(){
-        super("Телепортация");
+        super("Телепортация", "Телепортирует юнита к курсору", Category.PLAYER);
     }
 
     private static KeyBind registerBind(){
@@ -56,7 +57,7 @@ public class TeleportModule extends Module{
     }
 
     @Override
-    protected void onDisabled(){
+    public void onDisable(){
         stop();
     }
 

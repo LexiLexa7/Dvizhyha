@@ -5,13 +5,17 @@ import arc.struct.Seq;
 import java.util.Locale;
 
 public abstract class Module{
-    private final String name;
+    public final String name;
+    public final String description;
+    public final Category category;
+    public boolean enabled;
     private final String enabledKey;
     private final Seq<Setting<?>> settings = new Seq<>();
-    private boolean enabled;
 
-    protected Module(String name){
+    protected Module(String name, String description, Category category){
         this.name = name;
+        this.description = description == null ? "" : description;
+        this.category = category;
         this.enabledKey = "dvizhyha-module-" + id(getClass()) + "-enabled";
     }
 
@@ -27,6 +31,14 @@ public abstract class Module{
 
     public final String name(){
         return name;
+    }
+
+    public final String description(){
+        return description;
+    }
+
+    public final Category category(){
+        return category;
     }
 
     public final String enabledKey(){
@@ -56,10 +68,14 @@ public abstract class Module{
         }
 
         if(state){
-            onEnabled();
+            onEnable();
         }else{
-            onDisabled();
+            onDisable();
         }
+    }
+
+    public final void toggle(){
+        setEnabled(!enabled);
     }
 
     public final void reset(){
@@ -72,10 +88,10 @@ public abstract class Module{
     public void onDraw(){
     }
 
-    protected void onEnabled(){
+    public void onEnable(){
     }
 
-    protected void onDisabled(){
+    public void onDisable(){
     }
 
     protected void onReset(){

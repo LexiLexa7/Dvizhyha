@@ -10,6 +10,7 @@ import mindustry.gen.*;
 import mindustry.type.*;
 import mindustry.world.*;
 import mindustry.world.blocks.ConstructBlock.*;
+import dvizhyha.modules.api.Category;
 import dvizhyha.modules.api.Module;
 import dvizhyha.modules.api.Setting;
 
@@ -49,16 +50,16 @@ public class DemolitionModule extends Module{
     private long lastActionAt;
 
     public DemolitionModule(){
-        super("Снос");
+        super("Снос", "Оставляет здания недоразобранными заготовками", Category.EXPLOIT);
     }
 
     @Override
-    protected void onEnabled(){
+    public void onEnable(){
         resetState();
     }
 
     @Override
-    protected void onDisabled(){
+    public void onDisable(){
         resetState();
     }
 
@@ -184,11 +185,11 @@ public class DemolitionModule extends Module{
     }
 
     private int priority(Block block){
-        if(block.category == Category.turret) return turretPriority;
-        if(block.category == Category.production || block.category == Category.crafting || block.category == Category.units){
+        if(block.category == mindustry.type.Category.turret) return turretPriority;
+        if(block.category == mindustry.type.Category.production || block.category == mindustry.type.Category.crafting || block.category == mindustry.type.Category.units){
             return productionPriority;
         }
-        if(block.category == Category.distribution || block.category == Category.liquid || block.category == Category.power){
+        if(block.category == mindustry.type.Category.distribution || block.category == mindustry.type.Category.liquid || block.category == mindustry.type.Category.power){
             return infrastructurePriority;
         }
         return otherPriority;

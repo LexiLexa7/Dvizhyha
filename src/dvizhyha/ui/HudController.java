@@ -49,7 +49,7 @@ public class HudController{
                 table.button(b -> {
                     b.label(() -> module.name() + (module.isEnabled() ? ": ON" : ": OFF")).pad(4f);
                     b.clicked(KeyCode.mouseRight, () -> openSettings(module));
-                }, Styles.flatBordert, () -> module.setEnabled(!module.isEnabled()))
+                }, Styles.flatBordert, module::toggle)
                 .size(buttonWidth, buttonHeight).padTop(4f).row();
             }
 
