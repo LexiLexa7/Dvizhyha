@@ -1,11 +1,13 @@
 package dvizhyha.modules.impl;
 
 import arc.Core;
+import arc.Events;
 import arc.scene.ui.Dialog;
+import arc.util.Time;
 import dvizhyha.modules.api.Module;
 import mindustry.Vars;
+import mindustry.game.EventType.ClientChatEvent;
 import mindustry.gen.Call;
-import arc.util.Time;
 
 public class SpamModule extends Module{
 
@@ -13,9 +15,16 @@ public class SpamModule extends Module{
     private static final long SPAM_INTERVAL = 110L;
 
     private long lastSent;
+    private String lastMessage = "";
 
     public SpamModule(){
         super("Автоспам");
+        Events.on(ClientChatEvent.class, e -> lastMessage = e.message == null ? "" : e.message);
+    }
+
+    @Override
+    protected void onReset(){
+        lastMessage = "";
     }
 
     @Override
@@ -25,6 +34,7 @@ public class SpamModule extends Module{
         }
 
         String text = Core.settings.getString(TEXT_KEY, "");
+        if(text.isEmpty()) text = lastMessage;
         if(text.isEmpty() || Time.millis() - lastSent < SPAM_INTERVAL){
             return;
         }
@@ -48,6 +58,8 @@ public class SpamModule extends Module{
                     Core.settings.put(TEXT_KEY, text == null ? "" : text))
                     .width(380f)
                     .maxTextLength(Vars.maxTextLength);
+                cont.row();
+                cont.add("Если поле пустое — шлётся последнее сообщение из чата").left().pad(4f);
                 cont.row();
                 cont.button("ОК", this::hide).size(120f, 42f).padTop(6f).right();
             }
