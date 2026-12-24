@@ -1,6 +1,7 @@
 package dvizhyha;
 
 import arc.*;
+import arc.input.*;
 import arc.scene.ui.layout.*;
 import arc.util.*;
 import mindustry.*;
@@ -20,7 +21,8 @@ public class DvizhyhaMod extends Mod{
         new BlocksModule(),
         new SuicideModule(),
         new DumpModule(itemRanking),
-        new DemolitionModule()
+        new DemolitionModule(),
+        new SpamModule()
     };
 
     public DvizhyhaMod(){
@@ -52,8 +54,10 @@ public class DvizhyhaMod extends Mod{
             table.visible(() -> Vars.state.isGame());
 
             for(Module module : modules){
-                table.button(b -> b.label(() -> module.name() + (module.isEnabled() ? ": ON" : ": OFF")).pad(4f),
-                    Styles.flatBordert, () -> module.setEnabled(!module.isEnabled())
+                table.button(b -> {
+                    b.label(() -> module.name() + (module.isEnabled() ? ": ON" : ": OFF")).pad(4f);
+                    b.clicked(KeyCode.mouseRight, module::config);
+                }, Styles.flatBordert, () -> module.setEnabled(!module.isEnabled())
                 ).size(170f, 40f).padTop(4f).row();
             }
 

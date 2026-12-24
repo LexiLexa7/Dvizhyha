@@ -31,6 +31,9 @@ public abstract class Module{
         onReset();
     }
 
+    public void config(){
+    }
+
     public abstract void onUpdate();
 
     protected void onEnabled(){
