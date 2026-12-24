@@ -1,0 +1,163 @@
+package dvizhyha.modules.impl;
+
+import arc.*;
+import arc.input.*;
+import arc.math.*;
+import arc.math.geom.*;
+import arc.util.*;
+import dvizhyha.modules.api.Module;
+import dvizhyha.utils.Teleport;
+import mindustry.*;
+import mindustry.gen.*;
+
+public class TeleportModule extends Module{
+    private static final int phaseIdle = 0, phaseVerify = 1, phaseStep = 2;
+
+    private static final String bindName = "dvizhyha_teleport";
+    private static final String bindCategory = "dvizhyha";
+
+    private static final long verifyMs = 500;
+    private static final float snapDist = 32f;
+    private static final float stepFactor = 1.05f;
+    private static final float arriveDist = 2f;
+    private static final float progressEps = 8f;
+
+    private final KeyBind bind = registerBind();
+
+    private int phase = phaseIdle;
+    private int unitId = -1;
+    private float targetX, targetY;
+    private float startX, startY;
+    private float prevX, prevY;
+    private float anchorDist;
+    private long verifyStart;
+
+    public TeleportModule(){
+        super("Телепортация");
+    }
+
+    private static KeyBind registerBind(){
+        for(KeyBind existing : KeyBind.all){
+            if(existing.name.equals(bindName)) return existing;
+        }
+        return KeyBind.add(bindName, KeyCode.z, bindCategory);
+    }
+
+    @Override
+    protected void onDisabled(){
+        stop();
+    }
+
+    @Override
+    protected void onReset(){
+        stop();
+    }
+
+    private void stop(){
+        phase = phaseIdle;
+        unitId = -1;
+    }
+
+    @Override
+    public void onUpdate(){
+        Player player = Vars.player;
+        if(player == null || !Vars.state.isGame() || Vars.state.isPaused() || player.dead()){
+            stop();
+            return;
+        }
+
+        Unit unit = player.unit();
+        if(unit == null || unit.dead){
+            stop();
+            return;
+        }
+
+        if(Core.input.keyTap(bind) && Core.scene != null && !Core.scene.hasDialog() && !Core.scene.hasField()){
+            begin(unit);
+        }
+
+        if(phase == phaseIdle) return;
+
+        if(unit.id != unitId){
+            stop();
+            return;
+        }
+
+        if(phase == phaseVerify){
+            updateVerify(unit);
+        }else{
+            updateStep(unit);
+        }
+    }
+
+    private void begin(Unit unit){
+        Vec2 mouse = Core.input.mouseWorld();
+        float x = Mathf.clamp(mouse.x, 0f, Vars.world.unitWidth());
+        float y = Mathf.clamp(mouse.y, 0f, Vars.world.unitHeight());
+
+        unitId = unit.id;
+        targetX = x;
+        targetY = y;
+        startX = unit.x;
+        startY = unit.y;
+        phase = phaseVerify;
+        verifyStart = Time.millis();
+
+        Teleport.to(x, y);
+
+        prevX = unit.x;
+        prevY = unit.y;
+    }
+
+    private void updateVerify(Unit unit){
+        if(jumpDetected(unit)){
+            startStep(unit);
+            return;
+        }
+
+        if(Time.millis() - verifyStart < verifyMs) return;
+
+        if(Mathf.dst2(unit.x, unit.y, targetX, targetY) > Mathf.dst2(unit.x, unit.y, startX, startY)){
+            startStep(unit);
+        }else{
+            stop();
+        }
+    }
+
+    private void startStep(Unit unit){
+        phase = phaseStep;
+        anchorDist = Mathf.dst(unit.x, unit.y, targetX, targetY);
+        prevX = unit.x;
+        prevY = unit.y;
+    }
+
+    private void updateStep(Unit unit){
+        boolean jumped = jumpDetected(unit);
+        float dist = Mathf.dst(unit.x, unit.y, targetX, targetY);
+
+        if(jumped){
+            if(dist > anchorDist - progressEps){
+                stop();
+                return;
+            }
+            anchorDist = dist;
+        }
+
+        float step = 60f * unit.speed() * stepFactor * Time.delta;
+
+        if(dist <= Math.max(step, arriveDist)){
+            Teleport.to(targetX, targetY);
+            stop();
+            return;
+        }
+
+        Teleport.to(unit.x + (targetX - unit.x) / dist * step, unit.y + (targetY - unit.y) / dist * step);
+    }
+
+    private boolean jumpDetected(Unit unit){
+        boolean jumped = Mathf.dst(prevX, prevY, unit.x, unit.y) > snapDist;
+        prevX = unit.x;
+        prevY = unit.y;
+        return jumped;
+    }
+}

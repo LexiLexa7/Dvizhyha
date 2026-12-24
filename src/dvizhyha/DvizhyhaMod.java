@@ -22,7 +22,8 @@ public class DvizhyhaMod extends Mod{
         new SuicideModule(),
         new DumpModule(itemRanking),
         new DemolitionModule(),
-        new SpamModule()
+        new SpamModule(),
+        new TeleportModule()
     };
 
     public DvizhyhaMod(){
