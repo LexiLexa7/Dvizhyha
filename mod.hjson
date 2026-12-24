@@ -1,17 +1,17 @@
 #the mod name as displayed in-game
-displayName: "Dvizhyha"
+displayName: "Evernight"
 
 #the internal name of your mod
-name: "dvizhyha"
+name: "evernight"
 
 #your name
 author: "LexiLexa7"
 
 #the fully qualified main class of the mod
-main: "dvizhyha.DvizhyhaMod"
+main: "evernight.EvernightMod"
 
 #the mod description as seen in the mod dialog
-description: "Dvizhyha - the movement."
+description: "Evernight - the movement."
 
 #the mod version
 version: 1.2.0
