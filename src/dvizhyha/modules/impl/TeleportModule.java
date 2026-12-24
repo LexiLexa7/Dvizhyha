@@ -1,14 +1,18 @@
 package dvizhyha.modules.impl;
 
 import arc.*;
+import arc.graphics.g2d.*;
 import arc.input.*;
 import arc.math.*;
 import arc.math.geom.*;
+import arc.scene.ui.layout.*;
 import arc.util.*;
 import dvizhyha.modules.api.Module;
+import dvizhyha.modules.api.Setting;
 import dvizhyha.utils.Teleport;
 import mindustry.*;
 import mindustry.gen.*;
+import mindustry.graphics.*;
 
 public class TeleportModule extends Module{
     private static final int phaseIdle = 0, phaseVerify = 1, phaseStep = 2;
@@ -18,10 +22,18 @@ public class TeleportModule extends Module{
 
     private static final long verifyMs = 500;
     private static final float snapDist = 32f;
-    private static final float stepFactor = 1.05f;
+    private static final float defaultStepFactor = 1.05f;
     private static final float arriveDist = 2f;
     private static final float progressEps = 8f;
 
+    private final Setting<Float> stepFactor = setting(Setting.decimal("dvizhyha-teleport-step-factor", defaultStepFactor)
+        .name("Множитель скорости шага")
+        .range(0.25f, 1.1f)
+        .step(0.01f)
+        .build());
+    private final Setting<Boolean> showMarker = setting(Setting.bool("dvizhyha-teleport-marker", true)
+        .name("Показывать метку цели")
+        .build());
     private final KeyBind bind = registerBind();
 
     private int phase = phaseIdle;
@@ -143,7 +155,7 @@ public class TeleportModule extends Module{
             anchorDist = dist;
         }
 
-        float step = 60f * unit.speed() * stepFactor * Time.delta;
+        float step = 60f * unit.speed() * stepFactor.get() * Time.delta;
 
         if(dist <= Math.max(step, arriveDist)){
             Teleport.to(targetX, targetY);
@@ -152,6 +164,22 @@ public class TeleportModule extends Module{
         }
 
         Teleport.to(unit.x + (targetX - unit.x) / dist * step, unit.y + (targetY - unit.y) / dist * step);
+    }
+
+    @Override
+    public void onDraw(){
+        if(phase == phaseIdle || !showMarker.get()) return;
+
+        Draw.draw(Layer.overlayUI, () -> {
+            float radius = Scl.scl(6f);
+
+            Draw.color(Pal.accent);
+            Lines.stroke(Scl.scl(1.5f));
+            Lines.circle(targetX, targetY, radius);
+            Lines.line(targetX - radius * 1.6f, targetY, targetX + radius * 1.6f, targetY);
+            Lines.line(targetX, targetY - radius * 1.6f, targetX, targetY + radius * 1.6f);
+            Draw.reset();
+        });
     }
 
     private boolean jumpDetected(Unit unit){

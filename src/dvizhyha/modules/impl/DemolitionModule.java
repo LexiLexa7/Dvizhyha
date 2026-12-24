@@ -11,16 +11,38 @@ import mindustry.type.*;
 import mindustry.world.*;
 import mindustry.world.blocks.ConstructBlock.*;
 import dvizhyha.modules.api.Module;
+import dvizhyha.modules.api.Setting;
 
 public class DemolitionModule extends Module{
     private static final int turretPriority = 0;
     private static final int productionPriority = 1;
     private static final int otherPriority = 2;
     private static final int infrastructurePriority = 3;
-    private static final int maxPending = 10;
-    private static final long actionIntervalMs = 25;
-    private static final long pendingTimeoutMs = 1500;
-    private static final long failedCooldownMs = 4000;
+    private static final int defaultMaxPending = 10;
+    private static final int defaultActionIntervalMs = 25;
+    private static final int defaultPendingTimeoutMs = 1500;
+    private static final int defaultFailedCooldownMs = 4000;
+
+    private final Setting<Integer> maxPending = setting(Setting.integer("dvizhyha-demolition-max-pending", defaultMaxPending)
+        .name("Одновременно в работе")
+        .range(1, 30)
+        .step(1)
+        .build());
+    private final Setting<Integer> actionInterval = setting(Setting.integer("dvizhyha-demolition-action-interval", defaultActionIntervalMs)
+        .name("Интервал новых целей, мс")
+        .range(10, 500)
+        .step(5)
+        .build());
+    private final Setting<Integer> pendingTimeout = setting(Setting.integer("dvizhyha-demolition-pending-timeout", defaultPendingTimeoutMs)
+        .name("Ожидание подтверждения, мс")
+        .range(200, 5000)
+        .step(50)
+        .build());
+    private final Setting<Integer> failedCooldown = setting(Setting.integer("dvizhyha-demolition-failed-cooldown", defaultFailedCooldownMs)
+        .name("Пауза после неудачи, мс")
+        .range(500, 10000)
+        .step(100)
+        .build());
 
     private final Seq<Pending> pending = new Seq<>();
     private final IntMap<Long> failedUntil = new IntMap<>();
@@ -66,8 +88,8 @@ public class DemolitionModule extends Module{
 
         Unit unit = player.unit();
         if(unit == null || unit.dead || !unit.canBuild() || !unit.updateBuilding) return;
-        if(pending.size >= maxPending) return;
-        if(now - lastActionAt < actionIntervalMs) return;
+        if(pending.size >= maxPending.get()) return;
+        if(now - lastActionAt < actionInterval.get()) return;
 
         Tile target = findTarget(unit, now);
         if(target == null) return;
@@ -82,12 +104,12 @@ public class DemolitionModule extends Module{
         for(int i = pending.size - 1; i >= 0; i--){
             Pending entry = pending.get(i);
             boolean started = entry.tile.block() != entry.block;
-            boolean timedOut = now - entry.since >= pendingTimeoutMs;
+            boolean timedOut = now - entry.since >= pendingTimeout.get();
 
             if(started || timedOut){
                 entry.cancel();
                 if(timedOut){
-                    failedUntil.put(entry.tile.pos(), now + failedCooldownMs);
+                    failedUntil.put(entry.tile.pos(), now + failedCooldown.get());
                 }
                 pending.remove(i);
             }

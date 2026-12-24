@@ -8,13 +8,20 @@ import mindustry.type.*;
 import mindustry.world.*;
 import mindustry.world.blocks.storage.StorageBlock;
 import dvizhyha.modules.api.Module;
+import dvizhyha.modules.api.Setting;
 import dvizhyha.services.impl.ItemRankingService;
 
 public class DumpModule extends Module{
-    private static final long dumpIntervalMs = 300;
+    private static final int defaultDumpIntervalMs = 300;
+    private static final int maxDumpIntervalMs = 2000;
 
-    private long lastDumpTime = -1;
+    private final Setting<Integer> dumpInterval = setting(Setting.integer("dvizhyha-dump-interval", defaultDumpIntervalMs)
+        .name("Интервал выгрузки, мс")
+        .range(defaultDumpIntervalMs, maxDumpIntervalMs)
+        .step(50)
+        .build());
     private final ItemRankingService ranking;
+    private long lastDumpTime = -1;
 
     public DumpModule(ItemRankingService ranking){
         super("Выгрузка");
@@ -44,7 +51,7 @@ public class DumpModule extends Module{
         if(player == null || !Vars.state.isGame() || Vars.state.isPaused()) return;
 
         long now = Time.millis();
-        if(lastDumpTime >= 0 && now - lastDumpTime < dumpIntervalMs) return;
+        if(lastDumpTime >= 0 && now - lastDumpTime < dumpInterval.get()) return;
         lastDumpTime = now;
 
         Unit unit = player.unit();

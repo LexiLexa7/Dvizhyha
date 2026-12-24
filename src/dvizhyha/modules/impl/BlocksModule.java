@@ -13,12 +13,34 @@ import mindustry.world.blocks.distribution.*;
 import mindustry.world.blocks.power.*;
 import mindustry.type.*;
 import dvizhyha.modules.api.Module;
+import dvizhyha.modules.api.Setting;
 
 public class BlocksModule extends Module{
     private static final int localActionsPerBurst = 50;
-    private static final long localBurstMs = 100;
+    private static final int localBurstMs = 100;
     private static final int remoteActionsPerBurst = 25;
-    private static final long remoteBurstMs = 350;
+    private static final int remoteBurstMs = 350;
+
+    private final Setting<Integer> localBudget = setting(Setting.integer("dvizhyha-blocks-local-budget", localActionsPerBurst)
+        .name("Действий за залп (локально)")
+        .range(1, localActionsPerBurst)
+        .step(1)
+        .build());
+    private final Setting<Integer> localInterval = setting(Setting.integer("dvizhyha-blocks-local-interval", localBurstMs)
+        .name("Интервал залпа (локально), мс")
+        .range(20, 2000)
+        .step(10)
+        .build());
+    private final Setting<Integer> remoteBudget = setting(Setting.integer("dvizhyha-blocks-remote-budget", remoteActionsPerBurst)
+        .name("Действий за залп (сервер)")
+        .range(1, remoteActionsPerBurst)
+        .step(1)
+        .build());
+    private final Setting<Integer> remoteInterval = setting(Setting.integer("dvizhyha-blocks-remote-interval", remoteBurstMs)
+        .name("Интервал залпа (сервер), мс")
+        .range(50, 3000)
+        .step(10)
+        .build());
 
     private long lastBurstTime = -1;
 
@@ -47,8 +69,8 @@ public class BlocksModule extends Module{
         if(player == null || !Vars.state.isGame() || Vars.state.isPaused()) return;
 
         boolean remote = Vars.net.client();
-        int budget = remote ? remoteActionsPerBurst : localActionsPerBurst;
-        long burstMs = remote ? remoteBurstMs : localBurstMs;
+        int budget = remote ? remoteBudget.get() : localBudget.get();
+        long burstMs = remote ? remoteInterval.get() : localInterval.get();
 
         long now = Time.millis();
         if(lastBurstTime >= 0 && now - lastBurstTime < burstMs) return;
