@@ -24,13 +24,13 @@ public class EvernightMod extends Mod{
         modules.register(itemRanking);
         modules.register(chatHistory);
         modules.register(new BlocksModule());
+        modules.register(new DemolitionModule());
+        modules.register(new FreeZoom());
         modules.register(new SuicideModule());
         modules.register(new DumpModule(itemRanking));
-        modules.register(new DemolitionModule());
-        modules.register(new SpamModule(chatHistory));
         modules.register(new TeleportModule());
+        modules.register(new SpamModule(chatHistory));
         modules.register(new TestExploit());
-        modules.register(new FreeZoom());
         modules.init();
 
         hud = new HudController(modules);

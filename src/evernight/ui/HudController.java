@@ -1,190 +1,98 @@
 package evernight.ui;
 
 import arc.*;
-import arc.graphics.Color;
-import arc.input.KeyCode;
-import arc.scene.ui.layout.*;
-import arc.struct.Seq;
+import arc.input.*;
+import arc.scene.event.*;
+import arc.scene.ui.*;
+import evernight.modules.api.Category;
 import evernight.modules.api.Module;
 import evernight.modules.api.ModuleManager;
-import evernight.modules.api.Setting;
-import evernight.utils.ProcessorWipe;
 import mindustry.Vars;
+import mindustry.game.EventType.Trigger;
 import mindustry.ui.Styles;
-import mindustry.ui.dialogs.BaseDialog;
-import java.util.Objects;
 
 public class HudController{
-    private static final float buttonWidth = 170f;
-    private static final float buttonHeight = 40f;
-    private static final float marginTop = 170f;
-    private static final float marginRight = 10f;
-    private static final float settingsMaxWidth = 420f;
-    private static final float settingsMinWidth = 260f;
-    private static final float settingsSideMargin = 40f;
-    private static final float sliderMinWidth = 140f;
-    private static final float valueMinWidth = 48f;
+    private static final String menuBindName = "evernight_menu";
+    private static final String menuBindCategory = "evernight";
+    private static final float titleCloseSize = 34f;
 
     private final ModuleManager modules;
+    private final KeyBind menuBind;
     private boolean installed;
-    private BaseDialog settingsDialog;
-    private Module settingsTarget;
+    private Dialog gui;
+    private ModuleSettingsWindow settingsWindow;
 
     public HudController(ModuleManager modules){
         this.modules = modules;
+        this.menuBind = registerMenuBind();
+    }
+
+    private static KeyBind registerMenuBind(){
+        for(KeyBind existing : KeyBind.all){
+            if(existing.name.equals(menuBindName)) return existing;
+        }
+
+        return KeyBind.add(menuBindName, KeyCode.shiftRight, menuBindCategory);
     }
 
     public void install(){
         if(installed || Vars.ui == null || Vars.ui.hudGroup == null) return;
 
         installed = true;
+        gui = buildGui();
+        Events.run(Trigger.update, this::update);
+    }
 
-        Vars.ui.hudGroup.fill(table -> {
-            table.top().right();
-            table.marginTop(marginTop);
-            table.marginRight(marginRight);
-            table.visible(() -> Vars.state.isGame());
+    private Dialog buildGui(){
+        Dialog dialog = new Dialog("Evernight", Styles.defaultDialog);
+        dialog.setMovable(true);
+        dialog.setKeepWithinStage(true);
+        dialog.setFillParent(false);
+        dialog.titleTable.button("X", Styles.grayt, () -> dialog.hide(null)).size(titleCloseSize).padLeft(8f);
 
-            for(Module module : modules.modules()){
-                table.button(b -> {
-                    b.label(() -> module.name() + (module.isEnabled() ? ": ON" : ": OFF")).pad(4f);
-                    b.clicked(KeyCode.mouseRight, () -> openSettings(module));
-                }, Styles.flatBordert, module::toggle)
-                .size(buttonWidth, buttonHeight).padTop(4f).row();
-            }
+        for(Category category : Category.values()){
+            dialog.cont.add(new CategoryWindow(category, modules, this::openSettings))
+                .width(CategoryWindow.columnWidth).top().pad(4f);
+        }
 
-            table.button(b -> b.label(() -> "Clear logic").pad(4f),
-                Styles.flatBordert, ProcessorWipe::clear
-            ).size(buttonWidth, buttonHeight);
-
-            table.row();
-            table.label(this::activeText).width(buttonWidth).wrap().padTop(6f).color(Color.lightGray);
-        });
+        dialog.closeOnBack();
+        return dialog;
     }
 
     public void openSettings(Module module){
         if(module == null) return;
 
-        if(settingsDialog == null){
-            settingsDialog = new BaseDialog("Settings");
-            settingsDialog.setFillParent(false);
-            settingsDialog.addCloseButton();
-            settingsDialog.shown(this::rebuildSettings);
+        if(settingsWindow != null){
+            settingsWindow.hide(null);
         }
 
-        settingsTarget = module;
-        settingsDialog.title.setText("Settings — " + module.name());
-        settingsDialog.show();
+        settingsWindow = new ModuleSettingsWindow(module);
+        settingsWindow.show();
+        settingsWindow.toFront();
     }
 
-    private String activeText(){
-        StringBuilder builder = new StringBuilder("Active: ");
-        boolean any = false;
+    private void update(){
+        if(!installed || gui == null || Core.scene == null || Core.input == null) return;
+        if(!Core.input.keyTap(menuBind) || Core.scene.hasField()) return;
 
-        for(Module module : modules.modules()){
-            if(!module.isEnabled()) continue;
+        Dialog active = Core.scene.getDialog();
+        boolean ours = active == gui || (settingsWindow != null && active == settingsWindow);
 
-            if(any) builder.append(", ");
-            builder.append(module.name());
-            any = true;
-        }
-
-        return any ? builder.toString() : "Active: none";
-    }
-
-    private void rebuildSettings(){
-        Table cont = settingsDialog.cont;
-        cont.clear();
-
-        if(settingsTarget == null) return;
-
-        float screenWidth = Core.graphics.getWidth() / Scl.scl();
-        float width = Math.max(settingsMinWidth, Math.min(screenWidth - settingsSideMargin * 2f, settingsMaxWidth));
-
-        if(settingsTarget.settings().size == 0){
-            cont.add("[gray]This module has no settings").width(width).pad(12f);
-            return;
-        }
-
-        for(Setting<?> setting : settingsTarget.settings()){
-            Table block = new Table();
-            block.left();
-            buildWidget(block, setting);
-
-            if(!setting.description().isEmpty()){
-                block.row();
-                block.add("[gray]" + setting.description()).left().width(width).wrap().padTop(2f);
-            }
-
-            cont.add(block).width(width).left().padTop(6f).padBottom(6f).row();
+        if(ours){
+            closeGui();
+        }else if(!Core.scene.hasDialog() && !gui.isShown()){
+            gui.show();
+            gui.toFront();
         }
     }
 
-    private void buildWidget(Table block, Setting<?> raw){
-        switch(raw.type()){
-            case bool -> {
-                Setting<Boolean> setting = cast(raw);
-                block.check(raw.name(), setting.get(), value -> setting.set(value)).left().pad(4f);
-            }
-            case integer -> {
-                Setting<Integer> setting = cast(raw);
-                float min = setting.minValue() == null ? 0f : setting.minValue().floatValue();
-                float max = setting.maxValue() == null ? Math.max(min + 100f, setting.get().floatValue() + 1f) : setting.maxValue().floatValue();
-                float step = setting.stepValue() == null ? 1f : Math.max(1f, setting.stepValue().floatValue());
-
-                block.add(raw.name()).left().padRight(8f);
-                block.slider(min, max, step, setting.get().floatValue(), value -> setting.set(Math.round(value)))
-                    .growX().minWidth(sliderMinWidth);
-                block.label(() -> raw.displayValue()).right().minWidth(valueMinWidth).padLeft(8f);
-            }
-            case decimal -> {
-                Setting<Float> setting = cast(raw);
-                float min = setting.minValue() == null ? 0f : setting.minValue();
-                float max = setting.maxValue() == null ? Math.max(min + 1f, setting.get() + 0.1f) : setting.maxValue();
-                float step = setting.stepValue() == null ? 0.01f : Math.max(0.001f, setting.stepValue());
-
-                block.add(raw.name()).left().padRight(8f);
-                block.slider(min, max, step, setting.get(), value -> setting.set(value))
-                    .growX().minWidth(sliderMinWidth);
-                block.label(() -> raw.displayValue()).right().minWidth(valueMinWidth).padLeft(8f);
-            }
-            case text -> {
-                Setting<String> setting = cast(raw);
-                int maxLength = raw.maxLength() > 0 ? raw.maxLength() : Integer.MAX_VALUE;
-
-                block.add(raw.name()).left().padBottom(2f).row();
-                block.field(setting.get(), value -> setting.set(value == null ? "" : value))
-                    .growX().maxTextLength(maxLength).get();
-            }
-            case choice -> {
-                block.add(raw.name()).left().padRight(8f);
-                block.button(b -> b.label(() -> raw.displayValue()).pad(4f), Styles.grayt, () -> cycleChoice(raw))
-                    .growX().minWidth(sliderMinWidth);
-            }
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    private void cycleChoice(Setting<?> raw){
-        Setting<Object> setting = (Setting<Object>)raw;
-        Seq<Object> options = (Seq<Object>)raw.options();
-
-        if(options.size == 0) return;
-
-        int index = 0;
-
-        for(int i = 0; i < options.size; i++){
-            if(Objects.equals(options.get(i), setting.get())){
-                index = (i + 1) % options.size;
-                break;
-            }
+    private void closeGui(){
+        if(settingsWindow != null && settingsWindow.isShown()){
+            settingsWindow.hide(null);
         }
 
-        setting.set(options.get(index));
-    }
-
-    @SuppressWarnings("unchecked")
-    private static <T> Setting<T> cast(Setting<?> setting){
-        return (Setting<T>)setting;
+        if(gui != null && gui.isShown()){
+            gui.hide(null);
+        }
     }
 }

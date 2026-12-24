@@ -13,8 +13,9 @@ import mindustry.world.blocks.distribution.*;
 import mindustry.world.blocks.power.*;
 import mindustry.type.*;
 import evernight.modules.api.Category;
+import evernight.modules.api.DoubleSetting;
 import evernight.modules.api.Module;
-import evernight.modules.api.Setting;
+import evernight.modules.api.SettingGroup;
 
 public class BlocksModule extends Module{
     private static final int localActionsPerBurst = 50;
@@ -22,22 +23,24 @@ public class BlocksModule extends Module{
     private static final int remoteActionsPerBurst = 25;
     private static final int remoteBurstMs = 350;
 
-    private final Setting<Integer> localBudget = setting(Setting.integer("evernight-blocks-local-budget", localActionsPerBurst)
+    private final SettingGroup local = group("Local");
+    private final SettingGroup server = group("Server");
+    private final DoubleSetting localBudget = local.add(DoubleSetting.builder("evernight-blocks-local-budget", localActionsPerBurst)
         .name("Actions per burst (local)")
         .range(1, localActionsPerBurst)
         .step(1)
         .build());
-    private final Setting<Integer> localInterval = setting(Setting.integer("evernight-blocks-local-interval", localBurstMs)
+    private final DoubleSetting localInterval = local.add(DoubleSetting.builder("evernight-blocks-local-interval", localBurstMs)
         .name("Burst interval (local), ms")
         .range(20, 2000)
         .step(10)
         .build());
-    private final Setting<Integer> remoteBudget = setting(Setting.integer("evernight-blocks-remote-budget", remoteActionsPerBurst)
+    private final DoubleSetting remoteBudget = server.add(DoubleSetting.builder("evernight-blocks-remote-budget", remoteActionsPerBurst)
         .name("Actions per burst (server)")
         .range(1, remoteActionsPerBurst)
         .step(1)
         .build());
-    private final Setting<Integer> remoteInterval = setting(Setting.integer("evernight-blocks-remote-interval", remoteBurstMs)
+    private final DoubleSetting remoteInterval = server.add(DoubleSetting.builder("evernight-blocks-remote-interval", remoteBurstMs)
         .name("Burst interval (server), ms")
         .range(50, 3000)
         .step(10)
@@ -46,7 +49,7 @@ public class BlocksModule extends Module{
     private long lastBurstTime = -1;
 
     public BlocksModule(){
-        super("Blocks", "Randomly changes the state of your team's blocks", Category.EXPLOIT);
+        super("Blocks", "Randomly changes the state of your team's blocks", Category.WORLD);
     }
 
     @Override
@@ -70,8 +73,8 @@ public class BlocksModule extends Module{
         if(player == null || !Vars.state.isGame() || Vars.state.isPaused()) return;
 
         boolean remote = Vars.net.client();
-        int budget = remote ? remoteBudget.get() : localBudget.get();
-        long burstMs = remote ? remoteInterval.get() : localInterval.get();
+        int budget = remote ? remoteBudget.intValue() : localBudget.intValue();
+        long burstMs = remote ? remoteInterval.intValue() : localInterval.intValue();
 
         long now = Time.millis();
         if(lastBurstTime >= 0 && now - lastBurstTime < burstMs) return;

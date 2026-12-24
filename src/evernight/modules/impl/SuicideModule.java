@@ -45,7 +45,7 @@ public class SuicideModule extends Module{
     private int releasesWithoutKill;
 
     public SuicideModule(){
-        super("Suicide", "Destroys your team's units by teleporting them into a lethal wall", Category.EXPLOIT);
+        super("Suicide", "Destroys your team's units by teleporting them into a lethal wall", Category.PLAYER);
     }
 
     @Override

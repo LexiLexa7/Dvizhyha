@@ -11,8 +11,9 @@ import mindustry.type.*;
 import mindustry.world.*;
 import mindustry.world.blocks.ConstructBlock.*;
 import evernight.modules.api.Category;
+import evernight.modules.api.DoubleSetting;
 import evernight.modules.api.Module;
-import evernight.modules.api.Setting;
+import evernight.modules.api.SettingGroup;
 
 public class DemolitionModule extends Module{
     private static final int turretPriority = 0;
@@ -24,22 +25,24 @@ public class DemolitionModule extends Module{
     private static final int defaultPendingTimeoutMs = 1500;
     private static final int defaultFailedCooldownMs = 4000;
 
-    private final Setting<Integer> maxPending = setting(Setting.integer("evernight-demolition-max-pending", defaultMaxPending)
+    private final SettingGroup plans = group("Plans");
+    private final SettingGroup timing = group("Timing");
+    private final DoubleSetting maxPending = plans.add(DoubleSetting.builder("evernight-demolition-max-pending", defaultMaxPending)
         .name("Max active plans")
         .range(1, 30)
         .step(1)
         .build());
-    private final Setting<Integer> actionInterval = setting(Setting.integer("evernight-demolition-action-interval", defaultActionIntervalMs)
+    private final DoubleSetting actionInterval = timing.add(DoubleSetting.builder("evernight-demolition-action-interval", defaultActionIntervalMs)
         .name("New target interval, ms")
         .range(10, 500)
         .step(5)
         .build());
-    private final Setting<Integer> pendingTimeout = setting(Setting.integer("evernight-demolition-pending-timeout", defaultPendingTimeoutMs)
+    private final DoubleSetting pendingTimeout = timing.add(DoubleSetting.builder("evernight-demolition-pending-timeout", defaultPendingTimeoutMs)
         .name("Confirmation timeout, ms")
         .range(200, 5000)
         .step(50)
         .build());
-    private final Setting<Integer> failedCooldown = setting(Setting.integer("evernight-demolition-failed-cooldown", defaultFailedCooldownMs)
+    private final DoubleSetting failedCooldown = timing.add(DoubleSetting.builder("evernight-demolition-failed-cooldown", defaultFailedCooldownMs)
         .name("Retry delay, ms")
         .range(500, 10000)
         .step(100)
@@ -50,7 +53,7 @@ public class DemolitionModule extends Module{
     private long lastActionAt;
 
     public DemolitionModule(){
-        super("Demolition", "Leaves buildings as unfinished constructs", Category.EXPLOIT);
+        super("Demolition", "Leaves buildings as unfinished constructs", Category.WORLD);
     }
 
     @Override
@@ -89,8 +92,8 @@ public class DemolitionModule extends Module{
 
         Unit unit = player.unit();
         if(unit == null || unit.dead || !unit.canBuild() || !unit.updateBuilding) return;
-        if(pending.size >= maxPending.get()) return;
-        if(now - lastActionAt < actionInterval.get()) return;
+        if(pending.size >= maxPending.intValue()) return;
+        if(now - lastActionAt < actionInterval.intValue()) return;
 
         Tile target = findTarget(unit, now);
         if(target == null) return;
@@ -105,12 +108,12 @@ public class DemolitionModule extends Module{
         for(int i = pending.size - 1; i >= 0; i--){
             Pending entry = pending.get(i);
             boolean started = entry.tile.block() != entry.block;
-            boolean timedOut = now - entry.since >= pendingTimeout.get();
+            boolean timedOut = now - entry.since >= pendingTimeout.intValue();
 
             if(started || timedOut){
                 entry.cancel();
                 if(timedOut){
-                    failedUntil.put(entry.tile.pos(), now + failedCooldown.get());
+                    failedUntil.put(entry.tile.pos(), now + failedCooldown.intValue());
                 }
                 pending.remove(i);
             }

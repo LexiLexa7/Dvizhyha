@@ -8,15 +8,17 @@ import mindustry.type.*;
 import mindustry.world.*;
 import mindustry.world.blocks.storage.StorageBlock;
 import evernight.modules.api.Category;
+import evernight.modules.api.DoubleSetting;
 import evernight.modules.api.Module;
-import evernight.modules.api.Setting;
+import evernight.modules.api.SettingGroup;
 import evernight.services.impl.ItemRankingService;
 
 public class DumpModule extends Module{
     private static final int defaultDumpIntervalMs = 300;
     private static final int maxDumpIntervalMs = 2000;
 
-    private final Setting<Integer> dumpInterval = setting(Setting.integer("evernight-dump-interval", defaultDumpIntervalMs)
+    private final SettingGroup general = group("General");
+    private final DoubleSetting dumpInterval = general.add(DoubleSetting.builder("evernight-dump-interval", defaultDumpIntervalMs)
         .name("Dump interval, ms")
         .range(defaultDumpIntervalMs, maxDumpIntervalMs)
         .step(50)
@@ -25,7 +27,7 @@ public class DumpModule extends Module{
     private long lastDumpTime = -1;
 
     public DumpModule(ItemRankingService ranking){
-        super("Dump", "Drops items from nearby storages of your team", Category.EXPLOIT);
+        super("Dump", "Drops items from nearby storages of your team", Category.PLAYER);
         this.ranking = ranking;
     }
 
@@ -52,7 +54,7 @@ public class DumpModule extends Module{
         if(player == null || !Vars.state.isGame() || Vars.state.isPaused()) return;
 
         long now = Time.millis();
-        if(lastDumpTime >= 0 && now - lastDumpTime < dumpInterval.get()) return;
+        if(lastDumpTime >= 0 && now - lastDumpTime < dumpInterval.intValue()) return;
         lastDumpTime = now;
 
         Unit unit = player.unit();

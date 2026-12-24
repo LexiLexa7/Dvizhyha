@@ -7,9 +7,11 @@ import arc.math.*;
 import arc.math.geom.*;
 import arc.scene.ui.layout.*;
 import arc.util.*;
+import evernight.modules.api.BooleanSetting;
 import evernight.modules.api.Category;
+import evernight.modules.api.DoubleSetting;
 import evernight.modules.api.Module;
-import evernight.modules.api.Setting;
+import evernight.modules.api.SettingGroup;
 import evernight.utils.Teleport;
 import mindustry.*;
 import mindustry.gen.*;
@@ -18,24 +20,22 @@ import mindustry.graphics.*;
 public class TeleportModule extends Module{
     private static final int phaseIdle = 0, phaseVerify = 1, phaseStep = 2;
 
-    private static final String bindName = "evernight_teleport";
-    private static final String bindCategory = "evernight";
-
     private static final long verifyMs = 500;
     private static final float snapDist = 32f;
     private static final float defaultStepFactor = 1.05f;
     private static final float arriveDist = 2f;
     private static final float progressEps = 8f;
 
-    private final Setting<Float> stepFactor = setting(Setting.decimal("evernight-teleport-step-factor", defaultStepFactor)
+    private final SettingGroup movement = group("Movement");
+    private final SettingGroup visual = group("Visual");
+    private final DoubleSetting stepFactor = movement.add(DoubleSetting.builder("evernight-teleport-step-factor", defaultStepFactor)
         .name("Step speed multiplier")
-        .range(0.25f, 1.1f)
-        .step(0.01f)
+        .range(0.25, 1.1)
+        .step(0.01)
         .build());
-    private final Setting<Boolean> showMarker = setting(Setting.bool("evernight-teleport-marker", true)
+    private final BooleanSetting showMarker = visual.add(BooleanSetting.builder("evernight-teleport-marker", true)
         .name("Show target marker")
         .build());
-    private final KeyBind bind = registerBind();
 
     private int phase = phaseIdle;
     private int unitId = -1;
@@ -47,13 +47,20 @@ public class TeleportModule extends Module{
 
     public TeleportModule(){
         super("Teleport", "Teleports your unit to the cursor", Category.PLAYER);
+        defaultBind(KeyCode.z);
     }
 
-    private static KeyBind registerBind(){
-        for(KeyBind existing : KeyBind.all){
-            if(existing.name.equals(bindName)) return existing;
-        }
-        return KeyBind.add(bindName, KeyCode.z, bindCategory);
+    @Override
+    public void onBindPressed(){
+        if(!isEnabled()) return;
+
+        Player player = Vars.player;
+        if(player == null || !Vars.state.isGame() || Vars.state.isPaused() || player.dead()) return;
+
+        Unit unit = player.unit();
+        if(unit == null || unit.dead) return;
+
+        begin(unit);
     }
 
     @Override
@@ -83,10 +90,6 @@ public class TeleportModule extends Module{
         if(unit == null || unit.dead){
             stop();
             return;
-        }
-
-        if(Core.input.keyTap(bind) && Core.scene != null && !Core.scene.hasDialog() && !Core.scene.hasField()){
-            begin(unit);
         }
 
         if(phase == phaseIdle) return;
@@ -156,7 +159,7 @@ public class TeleportModule extends Module{
             anchorDist = dist;
         }
 
-        float step = 60f * unit.speed() * stepFactor.get() * Time.delta;
+        float step = 60f * unit.speed() * stepFactor.floatValue() * Time.delta;
 
         if(dist <= Math.max(step, arriveDist)){
             Teleport.to(targetX, targetY);

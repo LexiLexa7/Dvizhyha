@@ -2,6 +2,7 @@ package evernight.modules.api;
 
 import arc.Core;
 import arc.Events;
+import arc.input.KeyCode;
 import arc.struct.Seq;
 import arc.util.Log;
 import evernight.services.api.Service;
@@ -18,11 +19,7 @@ public class ModuleManager{
         if(modules.contains(module)) return module;
 
         modules.add(module);
-
-        for(Setting<?> setting : module.settings()){
-            setting.load();
-        }
-
+        module.load();
         bindEvents(module, module);
 
         if(Core.settings != null && Core.settings.getBool(module.enabledKey(), false)){
@@ -78,6 +75,16 @@ public class ModuleManager{
         for(Module module : modules){
             if(module.isEnabled()){
                 module.onUpdate();
+            }
+        }
+
+        if(Core.scene == null || Core.scene.hasDialog() || Core.scene.hasField()) return;
+
+        for(Module module : modules){
+            KeyCode key = module.bind();
+
+            if(key != null && key != KeyCode.unset && Core.input.keyTap(key)){
+                module.onBindPressed();
             }
         }
     }
