@@ -4,10 +4,10 @@ import arc.math.*;
 import arc.struct.*;
 import arc.util.*;
 import mindustry.*;
-import mindustry.core.NetClient;
 import mindustry.gen.*;
 import mindustry.world.*;
 import dvizhyha.modules.api.Module;
+import dvizhyha.utils.Teleport;
 import dvizhyha.utils.Walls;
 
 public class SuicideModule extends Module{
@@ -234,8 +234,7 @@ public class SuicideModule extends Module{
 
         if(wall == null) return;
 
-        NetClient.setPosition(wall.worldx(), wall.worldy());
-        unit.vel.setZero();
+        Teleport.to(wall.worldx(), wall.worldy());
 
         long now = Time.millis();
 
